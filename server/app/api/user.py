@@ -9,6 +9,8 @@ from ..deps import current_user, rate_limit
 from ..models import Device, Plan, RefreshToken, User
 from ..provisioning import is_entitled, load_links
 from ..security import decrypt
+from ..models import Setting, User
+from ..config import settings as env_settings
 
 router = APIRouter(prefix="/api/v1", tags=["user"])
 
@@ -144,3 +146,15 @@ async def list_plans(session: AsyncSession = Depends(get_session)):
         }
         for p in plans
     ]
+
+@router.get("/settings")
+async def get_user_settings(session: AsyncSession = Depends(get_session)):
+    # Получаем настройки из БД
+    db_settings = {s.key: s.value for s in (await session.scalars(select(Setting))).all()}
+    
+    # Формируем ответ, приоритет у БД, затем .env
+    return {
+        "download_win": db_settings.get("download_win", env_settings.download_win),
+        "download_android": db_settings.get("download_android", env_settings.download_android),
+        "download_linux": db_settings.get("download_linux", env_settings.download_linux),
+    }
