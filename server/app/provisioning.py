@@ -11,7 +11,7 @@ from sqlalchemy.orm import selectinload
 
 from .db import SessionLocal
 from .models import Node, User, UserNode
-from .security import decrypt, encrypt, gen_node_password
+from .security import decrypt, encrypt, gen_node_secret
 from .xui import XuiClient, XuiError
 
 log = logging.getLogger("provisioning")
