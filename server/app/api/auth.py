@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from altcha import create_challenge, verify_solution, Payload
+from gbkomi_captcha.middleware.validators import validate_answer
 
 from ..config import settings
 from ..db import get_session
@@ -21,7 +21,6 @@ from ..security import (
 )
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
-ALTCHA_HMAC_SECRET = "super-secret-altcha-key-change-me"
 
 class LoginIn(BaseModel):
     login: str = Field(min_length=3, max_length=64)
@@ -178,34 +177,15 @@ async def logout(body: LogoutIn, session: AsyncSession = Depends(get_session)):
 class RegisterIn(BaseModel):
     login: str = Field(min_length=3, max_length=64)
     password: str = Field(min_length=8, max_length=128)
-    altcha: str
-    website: str = "" # Honeypot поле
+    captcha_id: str
+    captcha_answer: str
 
-from altcha import create_challenge, verify_solution # обновите импорт
 
-@router.get("/challenge")
-async def get_challenge():
-    challenge = create_challenge(
-        algorithm="SHA-256",
-        cost=5000,
-        hmac_secret=ALTCHA_HMAC_SECRET
-    )
-    return challenge
-
-@router.post("/register", dependencies=[rate_limit("reg", 3, 60)])
+@router.post("/register")
 async def register(body: RegisterIn, session: AsyncSession = Depends(get_session)):
-    if body.website:
-        raise HTTPException(status_code=400, detail="Ошибка регистрации")
+    if not validate_answer(body.captcha_id, body.captcha_answer):
+        raise HTTPException(status_code=400, detail="Неверный код с картинки")
         
-    try:
-        result = verify_solution(body.altcha, ALTCHA_HMAC_SECRET)
-        if not result.verified:
-            raise HTTPException(status_code=400, detail="Капча не пройдена")
-    except HTTPException:
-        raise
-    except Exception:
-        raise HTTPException(status_code=400, detail="Неверный формат капчи")
-
     # 3. Проверка на дубликаты
     if await session.scalar(select(User).where(User.login == body.login.strip())):
         raise HTTPException(status_code=409, detail="Логин занят")
