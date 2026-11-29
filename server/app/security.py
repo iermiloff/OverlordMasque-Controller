@@ -1,5 +1,6 @@
 import hashlib
 import secrets
+import uuid
 from datetime import datetime, timedelta, timezone
 
 import jwt
@@ -39,10 +40,10 @@ def encrypt(plain: str) -> str:
 def decrypt(token: str) -> str:
     return _fernet.decrypt(token.encode()).decode()
 
-
-def gen_node_password() -> str:
+def gen_node_secret(protocol: str) -> str:
+    if protocol == "vless":
+        return str(uuid.uuid4())
     return secrets.token_urlsafe(24)
-
 
 def gen_refresh_token() -> tuple[str, str]:
     raw = secrets.token_urlsafe(48)
