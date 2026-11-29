@@ -21,7 +21,7 @@ from ..security import (
 )
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
-
+ALTCHA_HMAC_SECRET = "super-secret-altcha-key-change-me"
 
 class LoginIn(BaseModel):
     login: str = Field(min_length=3, max_length=64)
@@ -181,22 +181,27 @@ class RegisterIn(BaseModel):
     altcha: str
     website: str = "" # Honeypot поле
 
+from altcha import create_challenge, verify_solution # обновите импорт
+
 @router.get("/challenge")
 async def get_challenge():
-    # Генерируем задачу для капчи
-    return create_challenge()
+    # Явно указываем алгоритм, сложность и секретный ключ
+    challenge = create_challenge(
+        algorithm="PBKDF2/SHA-256",
+        cost=5000,
+        hmac_secret=ALTCHA_HMAC_SECRET
+    )
+    return challenge
 
-@router.post("/register", dependencies=[rate_limit("reg", 3, 60)]) # Макс 3 регистрации в минуту с 1 IP
+@router.post("/register", dependencies=[rate_limit("reg", 3, 60)])
 async def register(body: RegisterIn, session: AsyncSession = Depends(get_session)):
-    # 1. Проверка Honeypot (если бот заполнил скрытое поле)
     if body.website:
         raise HTTPException(status_code=400, detail="Ошибка регистрации")
         
-    # 2. Проверка ALTCHA (Proof-of-Work)
-    try:
-        payload = Payload(**json.loads(body.altcha))
-        if not verify_solution(payload):
-            raise HTTPException(status_code=400, detail="Капча не пройдена")
+    # Проверяем base64-строку, которую присылает виджет
+    result = verify_solution(body.altcha, ALTCHA_HMAC_SECRET)
+    if not result.verified:
+        raise HTTPException(status_code=400, detail="Капча не пройдена")
     except Exception:
         raise HTTPException(status_code=400, detail="Неверный формат капчи")
 
