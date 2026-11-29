@@ -74,9 +74,12 @@ class XuiClient:
             "security": "auto",
             
             "reset": 0,
-            "resetDay": 1,
+            "resetDay": 0,
             "resetMax": 0,
             "resetWeekday": 0,
+            
+            "trafficReset": "monthly", 
+            "trafficResetDay": 1,
         }
         
         if protocol in ["vless", "vmess"]:
