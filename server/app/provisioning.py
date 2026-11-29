@@ -101,7 +101,9 @@ async def collect_stats_once() -> None:
             by_node[l.node_id].append(l)
 
         for node_links in by_node.values():
-            node = node_links.node
+            if not node_links:
+                continue
+            node = node_links[0].node
             try:
                 async with XuiClient(node.panel_url, decrypt(node.api_token_enc), node.verify_tls) as x:
                     for l in node_links:
@@ -111,6 +113,7 @@ async def collect_stats_once() -> None:
                             l.down = int(t.get("down", 0))
             except (XuiError, httpx.HTTPError) as e:
                 log.warning("stats from node %s failed: %s", node.name, e)
+                
         await s.commit()
 
         users = {l.user_id: l.user for l in links}
