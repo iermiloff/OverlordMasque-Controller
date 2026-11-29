@@ -6,7 +6,11 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-from gbkomi_captcha.middleware.validators import validate_answer
+import random
+import string
+import uuid
+from captcha.image import ImageCaptcha
+from fastapi import Response
 
 from ..config import settings
 from ..db import get_session
@@ -21,6 +25,22 @@ from ..security import (
 )
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+
+@router.get("/captcha")
+async def get_captcha(request: Request):
+    image = ImageCaptcha(width=150, height=50)
+    # Генерируем случайный код (например, 5 символов)
+    code = ''.join(random.choices(string.ascii_uppercase + string.digits, k=5))
+    captcha_id = str(uuid.uuid4())
+    
+    # Сохраняем код в Redis на 5 минут (300 секунд)
+    await request.app.state.redis.set(f"captcha:{captcha_id}", code, ex=300)
+    
+    data = image.generate(code)
+    response = Response(content=data.getvalue(), media_type="image/png")
+    response.headers["X-Captcha-Id"] = captcha_id
+    return response
+    
 
 class LoginIn(BaseModel):
     login: str = Field(min_length=3, max_length=64)
@@ -180,24 +200,31 @@ class RegisterIn(BaseModel):
     captcha_id: str
     captcha_answer: str
 
-
-@router.post("/register")
-async def register(body: RegisterIn, session: AsyncSession = Depends(get_session)):
-    if not validate_answer(body.captcha_id, body.captcha_answer):
+@router.post("/register", dependencies=[rate_limit("reg", 3, 60)])
+async def register(body: RegisterIn, request: Request, session: AsyncSession = Depends(get_session)):
+    # 1. Проверка капчи
+    redis = request.app.state.redis
+    key = f"captcha:{body.captcha_id}"
+    expected = await redis.get(key)
+    
+    if not expected or expected.upper() != body.captcha_answer.strip().upper():
         raise HTTPException(status_code=400, detail="Неверный код с картинки")
-        
-    # 3. Проверка на дубликаты
+    
+    # Удаляем использованный код
+    await redis.delete(key)
+
+    # 2. Проверка на дубликаты
     if await session.scalar(select(User).where(User.login == body.login.strip())):
         raise HTTPException(status_code=409, detail="Логин занят")
 
-    # 4. Создание пользователя (БЕЗ нод и БЕЗ подписки)
+    # 3. Создание пользователя
     user = User(
         login=body.login.strip(),
         password_hash=hash_password(body.password),
-        is_active=True, # Активен, но expires_at = None
+        is_active=True,
         expires_at=None,
     )
     session.add(user)
     await session.commit()
 
-    return {"ok": True, "message": "Регистрация успешна. Войдите в систему."}
+    return {"ok": True, "message": "Регистрация успешна"}
