@@ -223,7 +223,7 @@ async def register(body: RegisterIn, request: Request, session: AsyncSession = D
         login=body.login.strip(),
         password_hash=hash_password(body.password),
         is_active=True,
-        expires_at=None,
+        expires_at=datetime.now(timezone.utc),
     )
     session.add(user)
     await session.commit()
