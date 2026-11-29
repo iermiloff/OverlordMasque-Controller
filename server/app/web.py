@@ -237,7 +237,7 @@ function toggleAuth() {
 
 async function loadCaptcha() {
   try {
-    const res = await fetch('/api/v1/captcha/image');
+    const res = await fetch('/api/v1/auth/captcha');
     if (!res.ok) throw new Error('Ошибка загрузки капчи');
     const blob = await res.blob();
     document.getElementById('captchaImage').src = URL.createObjectURL(blob);
