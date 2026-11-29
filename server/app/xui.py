@@ -31,8 +31,17 @@ class XuiClient:
         r = await self._http.request(method, path, **kwargs)
         if r.status_code in (401, 403):
             raise XuiError(f"Ошибка авторизации панели ({r.status_code})")
-        r.raise_for_status()
-        data = r.json()
+        
+        # Парсим JSON даже при ошибках (400), чтобы вытащить точное сообщение от 3x-ui
+        try:
+            data = r.json()
+        except ValueError:
+            data = {}
+
+        if r.status_code >= 400:
+            msg = data.get("msg") if isinstance(data, dict) else ""
+            raise XuiError(f"Ошибка API {r.status_code}: {msg or r.text[:100]}")
+            
         if isinstance(data, dict):
             if data.get("success") is False:
                 raise XuiError(data.get("msg") or "Ошибка 3x-ui API")
@@ -43,7 +52,8 @@ class XuiClient:
     @staticmethod
     def build_client_payload(
         email: str,
-        password: str,
+        secret: str,
+        protocol: str,
         enable: bool,
         expiry_ms: int,
         total_bytes: int,
@@ -51,9 +61,8 @@ class XuiClient:
         sub_id: str,
         comment: str,
     ) -> dict:
-        return {
+        payload = {
             "email": email,
-            "password": password,
             "enable": enable,
             "expiryTime": expiry_ms,
             "totalGB": total_bytes,
@@ -62,12 +71,21 @@ class XuiClient:
             "subId": sub_id,
             "comment": comment,
             "tgId": 0,
-            "security": "auto",
             "reset": 0,
             "resetDay": 0,
             "resetMax": 0,
             "resetWeekday": 0,
+            "security": "auto",
         }
+        
+        if protocol in ["vless", "vmess"]:
+            payload["id"] = secret
+            if protocol == "vless":
+                payload["flow"] = ""
+        else:
+            payload["password"] = secret
+            
+        return payload
 
     async def list_inbound_options(self) -> list[dict]:
         """Лёгкий список инбаундов для проверки связи и выбора inbound_id."""
