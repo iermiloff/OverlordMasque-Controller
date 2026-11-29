@@ -137,9 +137,19 @@ CABINET_HTML = r"""<!doctype html>
 
 <script>
 let token = localStorage.getItem('omc_token') || '';
-let isRefreshing = false;
-
 const fmtBytes = b => b === 0 ? '0 Б' : (b / (1024 ** 3)).toFixed(2) + ' ГБ';
+
+function checkPayBanner() {
+  const p = new URLSearchParams(location.search).get('pay');
+  const el = document.getElementById('payBanner');
+  if (p === 'success') {
+    el.className = 'mb-4 p-3 rounded-lg border border-green-700 bg-green-950/60 text-green-300 text-sm';
+    el.innerText = 'Оплата принята! Подписка обновится в течение нескольких секунд.';
+  } else if (p === 'fail') {
+    el.className = 'mb-4 p-3 rounded-lg border border-red-700 bg-red-950/60 text-red-300 text-sm';
+    el.innerText = 'Оплата не завершена или отменена.';
+  }
+}
 
 async function api(path, opts = {}, retry = true) {
   opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
@@ -166,7 +176,6 @@ async function api(path, opts = {}, retry = true) {
           localStorage.setItem('omc_token', token);
           localStorage.setItem('omc_refresh', data.refresh_token);
           
-          // Повторяем изначальный запрос с новым токеном
           opts.headers['Authorization'] = 'Bearer ' + token;
           return api(path, opts, false);
         }
@@ -175,7 +184,6 @@ async function api(path, opts = {}, retry = true) {
       }
     }
     
-    // Если обновить не удалось — разлогиниваем
     localStorage.removeItem('omc_token');
     localStorage.removeItem('omc_refresh');
     location.reload();
@@ -206,14 +214,13 @@ async function doLogin() {
     });
     token = res.access_token;
     localStorage.setItem('omc_token', token);
-    localStorage.setItem('omc_refresh', res.refresh_token); // Сохраняем refresh-токен
+    localStorage.setItem('omc_refresh', res.refresh_token);
     await loadCabinet();
   } catch (e) {
     document.getElementById('loginErr').innerText = e.message;
   }
 }
 
-// Заменяем функцию logout на асинхронную
 async function logout() {
   const rt = localStorage.getItem('omc_refresh');
   if (rt) {
@@ -300,7 +307,9 @@ async function loadCabinet() {
       await loadAdmin();
     }
   } catch (e) {
-    localStorage.removeItem('omc_token');
+    if(e.message !== 'Сессия истекла') {
+      console.error(e);
+    }
   }
 }
 
