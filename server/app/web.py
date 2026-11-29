@@ -10,7 +10,7 @@ CABINET_HTML = r"""<!doctype html>
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>OverlordMasque Online — Кабинет</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/altcha@0.1.1/dist/altcha.min.js" type="module"></script>
+  <script src="https://cdn.jsdelivr.net/npm/altcha@3.3.0/dist/altcha.min.js" type="module"></script>
 </head>
 <body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans">
   <div class="max-w-5xl mx-auto p-4 md:p-6">
