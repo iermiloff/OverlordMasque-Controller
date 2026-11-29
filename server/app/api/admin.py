@@ -12,6 +12,7 @@ from ..models import Node, Plan, User, UserNode
 from ..provisioning import attach_user_to_node, load_links, sync_user
 from ..security import decrypt, encrypt, hash_password
 from ..xui import XuiClient
+from ..models import Setting
 
 router = APIRouter(prefix="/api/v1/admin", tags=["admin"], dependencies=[Depends(current_admin)])
 
@@ -274,5 +275,24 @@ async def delete_plan(plan_id: int, session: AsyncSession = Depends(get_session)
     if plan is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Тариф не найден")
     await session.delete(plan)
+    await session.commit()
+    return {"ok": True}
+
+class SettingIn(BaseModel):
+    key: str
+    value: str
+
+@router.get("/settings")
+async def get_admin_settings(session: AsyncSession = Depends(get_session)):
+    settings = (await session.scalars(select(Setting))).all()
+    return {s.key: s.value for s in settings}
+
+@router.post("/settings")
+async def update_setting(body: SettingIn, session: AsyncSession = Depends(get_session)):
+    setting = await session.get(Setting, body.key)
+    if setting:
+        setting.value = body.value
+    else:
+        session.add(Setting(key=body.key, value=body.value))
     await session.commit()
     return {"ok": True}
