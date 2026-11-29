@@ -71,7 +71,7 @@ async def sync_user(session: AsyncSession, user: User) -> list[str]:
             enable=entitled and node.enabled,
             expiry_ms=expiry_ms,
             total_bytes=user.traffic_limit_bytes,
-            limit_ip=user.max_devices,
+            limit_ip=0,
             sub_id=link.sub_id,
             comment=f"omc:{user.id}",
         )
