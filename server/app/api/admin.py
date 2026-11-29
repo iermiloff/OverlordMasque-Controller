@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from typing import Literal
+from sqlalchemy import select, func
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -130,37 +131,45 @@ async def delete_node(node_id: int, session: AsyncSession = Depends(get_session)
     await session.commit()
     return {"ok": True}
 
-
 @router.get("/users")
-async def list_users(session: AsyncSession = Depends(get_session)):
-    users = (await session.scalars(select(User).order_by(User.id.desc()))).all()
+async def list_users(
+    search: str = "",
+    skip: int = 0,
+    limit: int = 50,
+    session: AsyncSession = Depends(get_session)
+):
+    query = select(User).order_by(User.id.desc())
+    if search:
+        query = query.where(User.login.ilike(f"%{search}%"))
+    
+    # Считаем общее количество для пагинации
+    total = await session.scalar(select(func.count()).select_from(query.subquery()))
+    users = (await session.scalars(query.offset(skip).limit(limit))).all()
+    
     out = []
     for u in users:
         links = await load_links(session, u.id)
-        out.append(
-            {
-                "id": u.id,
-                "login": u.login,
-                "is_admin": u.is_admin,
-                "is_active": u.is_active,
-                "expires_at": u.expires_at.isoformat() if u.expires_at else None,
-                "traffic_used": sum(l.up + l.down for l in links),
-                "traffic_limit": u.traffic_limit_bytes,
-                "max_devices": u.max_devices,
-                "nodes": [
-                    {
-                        "node_id": l.node_id,
-                        "name": l.node.name,
-                        "synced": l.synced,
-                        "error": l.last_error,
-                    }
-                    for l in links
-                ],
-            }
-        )
-    return out
-
-
+        out.append({
+            "id": u.id,
+            "login": u.login,
+            "is_admin": u.is_admin,
+            "is_active": u.is_active,
+            "expires_at": u.expires_at.isoformat() if u.expires_at else None,
+            "traffic_used": sum(l.up + l.down for l in links),
+            "traffic_limit": u.traffic_limit_bytes,
+            "max_devices": u.max_devices,
+            "nodes": [
+                {
+                    "node_id": l.node_id,
+                    "name": l.node.name,
+                    "synced": l.synced,
+                    "error": l.last_error,
+                }
+                for l in links
+            ],
+        })
+    return {"total": total, "items": out}
+    
 @router.post("/users")
 async def create_user(body: UserCreateIn, session: AsyncSession = Depends(get_session)):
     exists = await session.scalar(select(User).where(User.login == body.login.strip()))
