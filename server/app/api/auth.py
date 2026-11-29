@@ -1,3 +1,4 @@
+import json
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 
@@ -5,6 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from altcha import create_challenge, verify_solution, Payload
 
 from ..config import settings
 from ..db import get_session
@@ -172,3 +174,44 @@ async def logout(body: LogoutIn, session: AsyncSession = Depends(get_session)):
         rt.revoked = True
         await session.commit()
     return {"ok": True}
+
+class RegisterIn(BaseModel):
+    login: str = Field(min_length=3, max_length=64)
+    password: str = Field(min_length=8, max_length=128)
+    altcha: str
+    website: str = "" # Honeypot поле
+
+@router.get("/challenge")
+async def get_challenge():
+    # Генерируем задачу для капчи
+    return create_challenge()
+
+@router.post("/register", dependencies=[rate_limit("reg", 3, 60)]) # Макс 3 регистрации в минуту с 1 IP
+async def register(body: RegisterIn, session: AsyncSession = Depends(get_session)):
+    # 1. Проверка Honeypot (если бот заполнил скрытое поле)
+    if body.website:
+        raise HTTPException(status_code=400, detail="Ошибка регистрации")
+        
+    # 2. Проверка ALTCHA (Proof-of-Work)
+    try:
+        payload = Payload(**json.loads(body.altcha))
+        if not verify_solution(payload):
+            raise HTTPException(status_code=400, detail="Капча не пройдена")
+    except Exception:
+        raise HTTPException(status_code=400, detail="Неверный формат капчи")
+
+    # 3. Проверка на дубликаты
+    if await session.scalar(select(User).where(User.login == body.login.strip())):
+        raise HTTPException(status_code=409, detail="Логин занят")
+
+    # 4. Создание пользователя (БЕЗ нод и БЕЗ подписки)
+    user = User(
+        login=body.login.strip(),
+        password_hash=hash_password(body.password),
+        is_active=True, # Активен, но expires_at = None
+        expires_at=None,
+    )
+    session.add(user)
+    await session.commit()
+
+    return {"ok": True, "message": "Регистрация успешна. Войдите в систему."}
