@@ -11,7 +11,7 @@ from .config import settings
 from .db import Base, engine
 from .platega import PlategaClient
 from .provisioning import stats_loop
-
+from gbkomi_captcha.integrations.fastapi import fastapi_router as captcha_router
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -46,7 +46,7 @@ app.include_router(user.router)
 app.include_router(payments.router)
 app.include_router(admin.router)
 app.include_router(web.router)
-
+app.include_router(captcha_router, prefix="/api/v1/captcha")
 
 @app.get("/")
 async def root():
