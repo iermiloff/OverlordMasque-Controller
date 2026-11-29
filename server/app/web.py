@@ -161,11 +161,25 @@ CABINET_HTML = r"""<!doctype html>
       <!-- СПИСКИ -->
       <div>
         <h3 class="font-bold mb-2">Подключённые серверы (3x-ui)</h3>
-        <div id="adminNodes" class="text-xs space-y-2"></div>
+        <div id="adminNodes" class="text-xs space-y-2 mb-4"></div>
       </div>
+
       <div>
-        <h3 class="font-bold mb-2">Пользователи и синхронизация</h3>
+        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-2 mt-6 gap-2">
+          <h3 class="font-bold text-lg">Пользователи и синхронизация</h3>
+          <div class="flex gap-2">
+            <input id="adminSearchInput" type="text" placeholder="Поиск по логину..." class="bg-zinc-950 border border-zinc-700 text-sm px-3 py-1.5 rounded focus:border-red-500" onkeydown="if(event.key==='Enter') searchAdminUsers()">
+            <button onclick="searchAdminUsers()" class="bg-zinc-800 hover:bg-zinc-700 text-sm px-4 py-1.5 rounded transition">Найти</button>
+          </div>
+        </div>
+        
+        <div id="adminUsersPageInfo" class="text-xs text-zinc-400 mb-2"></div>
         <div id="adminUsers" class="text-xs space-y-2"></div>
+        
+        <div class="flex gap-2 mt-3">
+          <button onclick="changeAdminUsersPage(-1)" class="bg-zinc-800 hover:bg-zinc-700 text-xs px-4 py-1.5 rounded transition">← Назад</button>
+          <button onclick="changeAdminUsersPage(1)" class="bg-zinc-800 hover:bg-zinc-700 text-xs px-4 py-1.5 rounded transition">Вперед →</button>
+        </div>
       </div>
     </div>
   </div>
@@ -174,6 +188,12 @@ CABINET_HTML = r"""<!doctype html>
 let token = localStorage.getItem('omc_token') || '';
 let isRegisterMode = false;
 const fmtBytes = b => b === 0 ? '0 Б' : (b / (1024 ** 3)).toFixed(2) + ' ГБ';
+
+// Переменные для пагинации пользователей
+let adminUsersPage = 0;
+const adminUsersLimit = 20;
+let adminUsersSearch = "";
+let adminUsersTotal = 0;
 
 function checkPayBanner() {
   const p = new URLSearchParams(location.search).get('pay');
@@ -291,7 +311,7 @@ async function doAuth() {
     }
   } catch (e) {
     errEl.innerText = e.message;
-    if (isRegisterMode) loadCaptcha(); // Обновляем капчу при ошибке
+    if (isRegisterMode) loadCaptcha();
   }
 }
 
@@ -393,9 +413,8 @@ async function loadCabinet() {
 
 async function loadAdmin() {
   document.getElementById('adminBox').classList.remove('hidden');
-  const [nodes, users, plans, adminSettings] = await Promise.all([
+  const [nodes, plans, adminSettings] = await Promise.all([
     api('/admin/nodes'),
-    api('/admin/users'),
     api('/admin/plans'),
     api('/admin/settings')
   ]);
@@ -424,7 +443,14 @@ async function loadAdmin() {
     </div>`
   ).join('') || '<div class="text-zinc-500">Ноды не добавлены</div>';
 
-  document.getElementById('adminUsers').innerHTML = users.map(u =>
+  await loadAdminUsers();
+}
+
+async function loadAdminUsers() {
+  const res = await api(`/admin/users?search=${encodeURIComponent(adminUsersSearch)}&skip=${adminUsersPage * adminUsersLimit}&limit=${adminUsersLimit}`);
+  adminUsersTotal = res.total;
+  
+  document.getElementById('adminUsers').innerHTML = res.items.map(u =>
     `<div class="bg-zinc-950 p-3 rounded border border-zinc-800 flex flex-col lg:flex-row flex-wrap justify-between lg:items-center gap-3">
       <div>
         <b>${u.login}</b> (ID: ${u.id}) · ${u.is_active ? 'Активен' : 'Заблокирован'} · Трафик: ${fmtBytes(u.traffic_used)}
@@ -437,7 +463,22 @@ async function loadAdmin() {
         <button onclick="delUser(${u.id})" class="bg-red-900/60 hover:bg-red-800 px-2 py-1 rounded transition">Удалить</button>
       </div>
     </div>`
-  ).join('');
+  ).join('') || '<div class="text-zinc-500">Пользователи не найдены</div>';
+  
+  const maxPage = Math.max(0, Math.ceil(adminUsersTotal / adminUsersLimit) - 1);
+  document.getElementById('adminUsersPageInfo').innerText = `Стр. ${adminUsersPage + 1} из ${maxPage + 1} (Всего: ${adminUsersTotal})`;
+}
+
+function searchAdminUsers() {
+  adminUsersSearch = document.getElementById('adminSearchInput').value.trim();
+  adminUsersPage = 0;
+  loadAdminUsers();
+}
+
+function changeAdminUsersPage(delta) {
+  const maxPage = Math.max(0, Math.ceil(adminUsersTotal / adminUsersLimit) - 1);
+  adminUsersPage = Math.max(0, Math.min(adminUsersPage + delta, maxPage));
+  loadAdminUsers();
 }
 
 async function addNode() {
@@ -513,7 +554,7 @@ async function addUser() {
 
 async function addDays(id, days) {
   await api(`/admin/users/${id}`, { method: 'PATCH', body: JSON.stringify({ add_days: days }) });
-  await loadAdmin();
+  await loadAdminUsers();
 }
 
 async function editTraffic(id, currentGb) {
@@ -524,7 +565,7 @@ async function editTraffic(id, currentGb) {
         method: 'PATCH', 
         body: JSON.stringify({ traffic_gb: parseInt(val) }) 
       });
-      await loadAdmin();
+      await loadAdminUsers();
     } catch (e) { alert(e.message); }
   }
 }
@@ -532,13 +573,13 @@ async function editTraffic(id, currentGb) {
 async function resyncUser(id) {
   const res = await api(`/admin/users/${id}/sync`, { method: 'POST' });
   alert('Sync завершён. Ошибки: ' + (res.sync_errors.length ? res.sync_errors.join('; ') : 'нет'));
-  await loadAdmin();
+  await loadAdminUsers();
 }
 
 async function delUser(id) {
   if (!confirm('Удалить пользователя и его аккаунты на всех нодах?')) return;
   await api(`/admin/users/${id}`, { method: 'DELETE' });
-  await loadAdmin();
+  await loadAdminUsers();
 }
 
 async function saveSettings() {
