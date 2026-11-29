@@ -22,5 +22,9 @@ class Settings(BaseSettings):
     platega_secret: str = ""
     platega_success_statuses: list[str] = ["CONFIRMED"]
 
+    download_win: str = "https://github.com/your/repo/releases/latest/download/win.exe"
+    download_android: str = "https://github.com/your/repo/releases/latest/download/android.apk"
+    download_linux: str = "https://github.com/your/repo/releases/latest/download/linux.tar.gz"
+
 
 settings = Settings()
