@@ -60,7 +60,7 @@ async def sync_user(session: AsyncSession, user: User) -> list[str]:
         client_payload = XuiClient.build_client_payload(
             email=link.xui_email,
             secret=decrypt(link.node_password_enc),
-            protocol=node.protocol,
+            protocol=node.protocol, 
             enable=entitled and node.enabled,
             expiry_ms=expiry_ms,
             total_bytes=user.traffic_limit_bytes,
