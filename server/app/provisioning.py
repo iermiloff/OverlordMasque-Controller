@@ -40,7 +40,7 @@ async def attach_user_to_node(session: AsyncSession, user: User, node: Node) -> 
         node_id=node.id,
         xui_email=f"omc{user.id}_{user.login}"[:120],
         sub_id=secrets.token_hex(8),
-        node_password_enc=encrypt(gen_node_password()),
+        node_password_enc=encrypt(gen_node_secret(node.protocol)),
     )
     session.add(link)
     await session.flush()
@@ -59,7 +59,8 @@ async def sync_user(session: AsyncSession, user: User) -> list[str]:
         node = link.node
         client_payload = XuiClient.build_client_payload(
             email=link.xui_email,
-            password=decrypt(link.node_password_enc),
+            secret=decrypt(link.node_password_enc),
+            protocol=node.protocol,
             enable=entitled and node.enabled,
             expiry_ms=expiry_ms,
             total_bytes=user.traffic_limit_bytes,
