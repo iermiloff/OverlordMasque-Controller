@@ -349,6 +349,7 @@ async function loadAdmin() {
       </div>
       <div class="flex gap-2">
         <button onclick="addDays(${u.id}, 30)" class="bg-zinc-800 hover:bg-zinc-700 px-2 py-1 rounded">+30д</button>
+        <button onclick="editTraffic(${u.id}, ${u.traffic_limit / (1024**3)})" class="bg-zinc-800 hover:bg-zinc-700 px-2 py-1 rounded">Трафик</button>
         <button onclick="resyncUser(${u.id})" class="bg-zinc-800 hover:bg-zinc-700 px-2 py-1 rounded">Sync</button>
         <button onclick="delUser(${u.id})" class="bg-red-900/60 hover:bg-red-800 px-2 py-1 rounded">Удалить</button>
       </div>
@@ -450,6 +451,21 @@ async function delUser(id) {
   if (!confirm('Удалить пользователя и его аккаунты на всех нодах?')) return;
   await api(`/admin/users/${id}`, { method: 'DELETE' });
   await loadAdmin();
+}
+
+async function editTraffic(id, currentGb) {
+  const val = prompt('Введите новый лимит трафика в ГБ (0 = безлимит):', currentGb);
+  if (val !== null) {
+    try {
+      await api(`/admin/users/${id}`, { 
+        method: 'PATCH', 
+        body: JSON.stringify({ traffic_gb: parseInt(val) }) 
+      });
+      await loadAdmin();
+    } catch (e) {
+      alert(e.message);
+    }
+  }
 }
 
 loadCabinet();
