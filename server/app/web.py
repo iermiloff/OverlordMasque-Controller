@@ -3,7 +3,7 @@ from fastapi.responses import HTMLResponse
 
 router = APIRouter(tags=["web"])
 
-CABINET_HTML = """<!doctype html>
+CABINET_HTML = r"""<!doctype html>
 <html lang="ru" class="dark">
 <head>
   <meta charset="utf-8" />
