@@ -198,10 +198,12 @@ async def register(body: RegisterIn, session: AsyncSession = Depends(get_session
     if body.website:
         raise HTTPException(status_code=400, detail="Ошибка регистрации")
         
-    # Проверяем base64-строку, которую присылает виджет
-    result = verify_solution(body.altcha, ALTCHA_HMAC_SECRET)
-    if not result.verified:
-        raise HTTPException(status_code=400, detail="Капча не пройдена")
+    try:
+        result = verify_solution(body.altcha, ALTCHA_HMAC_SECRET)
+        if not result.verified:
+            raise HTTPException(status_code=400, detail="Капча не пройдена")
+    except HTTPException:
+        raise
     except Exception:
         raise HTTPException(status_code=400, detail="Неверный формат капчи")
 
