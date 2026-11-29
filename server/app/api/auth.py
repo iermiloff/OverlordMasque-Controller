@@ -185,9 +185,8 @@ from altcha import create_challenge, verify_solution # обновите импо
 
 @router.get("/challenge")
 async def get_challenge():
-    # Явно указываем алгоритм, сложность и секретный ключ
     challenge = create_challenge(
-        algorithm="PBKDF2/SHA-256",
+        algorithm="SHA-256",
         cost=5000,
         hmac_secret=ALTCHA_HMAC_SECRET
     )
