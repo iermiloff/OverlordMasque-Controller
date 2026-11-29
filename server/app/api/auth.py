@@ -22,6 +22,7 @@ from ..security import (
     hash_token,
     issue_access_token,
     verify_password,
+    hash_password,
 )
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
