@@ -10,10 +10,9 @@ CABINET_HTML = r"""<!doctype html>
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>OverlordMasque Online — Кабинет</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/altcha@3.3.0/dist/altcha.min.js" type="module"></script>
 </head>
 <body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans">
-  <div class="max-w-5xl mx-auto p-4 md:p-6">
+  <div class="max-w-6xl mx-auto p-4 md:p-6">
     <header class="flex justify-between items-center border-b border-zinc-800 pb-4 mb-6">
       <h1 class="text-xl md:text-2xl font-black tracking-wider text-red-600">OVERLORD MASQUE ONLINE</h1>
       <button id="btnLogout" onclick="logout()" class="hidden text-sm bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5 rounded transition">
@@ -36,14 +35,11 @@ CABINET_HTML = r"""<!doctype html>
       <!-- Поля регистрации (скрыты) -->
       <div id="registerFields" class="hidden">
         <input id="regLogin" placeholder="Логин" class="w-full mb-3 px-3 py-2 bg-zinc-950 border border-zinc-700 rounded focus:outline-none focus:border-red-500" />
-        <input id="regPass" type="password" placeholder="Пароль (мин. 8 симв.)" class="w-full mb-4 px-3 py-2 bg-zinc-950 border border-zinc-700 rounded focus:outline-none focus:border-red-500" />
+        <input id="regPass" type="password" placeholder="Пароль (мин. 8 симв.)" class="w-full mb-3 px-3 py-2 bg-zinc-950 border border-zinc-700 rounded focus:outline-none focus:border-red-500" />
         
-        <!-- Honeypot (скрытое поле) -->
-        <input id="regWebsite" type="text" name="website" class="hidden" tabindex="-1" autocomplete="off" />
-        
-        <!-- ALTCHA Виджет -->
-        <div class="mb-4 flex justify-center">
-            <altcha-widget challengeurl="/api/v1/auth/challenge" data-theme="dark"></altcha-widget>
+        <div class="flex items-center gap-2 mb-4">
+            <img id="captchaImage" class="h-10 rounded border border-zinc-700 cursor-pointer bg-zinc-800" onclick="loadCaptcha()" title="Нажмите, чтобы обновить" alt="Капча" />
+            <input id="regCaptcha" placeholder="Код с картинки" class="w-full px-3 py-2 bg-zinc-950 border border-zinc-700 rounded focus:outline-none focus:border-red-500" />
         </div>
       </div>
 
@@ -236,6 +232,20 @@ function toggleAuth() {
   document.getElementById('btnAuth').innerText = isRegisterMode ? 'Создать аккаунт' : 'Войти';
   document.getElementById('toggleAuthText').innerText = isRegisterMode ? 'Уже есть аккаунт? Войти' : 'Нет аккаунта? Зарегистрироваться';
   document.getElementById('loginErr').innerText = '';
+  if (isRegisterMode) loadCaptcha();
+}
+
+async function loadCaptcha() {
+  try {
+    const res = await fetch('/api/v1/captcha/image');
+    if (!res.ok) throw new Error('Ошибка загрузки капчи');
+    const blob = await res.blob();
+    document.getElementById('captchaImage').src = URL.createObjectURL(blob);
+    window.currentCaptchaId = res.headers.get('X-Captcha-Id');
+  } catch (e) {
+    console.error(e);
+    document.getElementById('loginErr').innerText = 'Не удалось загрузить капчу. Обновите страницу.';
+  }
 }
 
 async function doAuth() {
@@ -243,17 +253,17 @@ async function doAuth() {
   errEl.innerText = '';
   try {
     if (isRegisterMode) {
-      const altchaWidget = document.querySelector('altcha-widget');
-      const altchaPayload = altchaWidget ? altchaWidget.value : null;
-      if (!altchaPayload) throw new Error('Дождитесь проверки капчи (несколько секунд)');
+      if (!window.currentCaptchaId) throw new Error('Обновите капчу');
+      const captchaAnswer = document.getElementById('regCaptcha').value.trim();
+      if (!captchaAnswer) throw new Error('Введите код с картинки');
 
       await api('/auth/register', {
         method: 'POST',
         body: JSON.stringify({
           login: document.getElementById('regLogin').value.trim(),
           password: document.getElementById('regPass').value,
-          website: document.getElementById('regWebsite').value,
-          altcha: altchaPayload
+          captcha_id: window.currentCaptchaId,
+          captcha_answer: captchaAnswer
         })
       });
       alert('Регистрация успешна! Теперь вы можете войти.');
@@ -281,6 +291,7 @@ async function doAuth() {
     }
   } catch (e) {
     errEl.innerText = e.message;
+    if (isRegisterMode) loadCaptcha(); // Обновляем капчу при ошибке
   }
 }
 
