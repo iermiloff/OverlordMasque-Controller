@@ -137,24 +137,51 @@ CABINET_HTML = r"""<!doctype html>
 
 <script>
 let token = localStorage.getItem('omc_token') || '';
+let isRefreshing = false;
+
 const fmtBytes = b => b === 0 ? '0 Б' : (b / (1024 ** 3)).toFixed(2) + ' ГБ';
 
-function checkPayBanner() {
-  const p = new URLSearchParams(location.search).get('pay');
-  const el = document.getElementById('payBanner');
-  if (p === 'success') {
-    el.className = 'mb-4 p-3 rounded-lg border border-green-700 bg-green-950/60 text-green-300 text-sm';
-    el.innerText = 'Оплата принята! Подписка обновится в течение нескольких секунд.';
-  } else if (p === 'fail') {
-    el.className = 'mb-4 p-3 rounded-lg border border-red-700 bg-red-950/60 text-red-300 text-sm';
-    el.innerText = 'Оплата не завершена или отменена.';
-  }
-}
-
-async function api(path, opts = {}) {
+async function api(path, opts = {}, retry = true) {
   opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
   if (token) opts.headers['Authorization'] = 'Bearer ' + token;
+  
   const r = await fetch('/api/v1' + path, opts);
+  
+  // Если токен протух (401), пробуем обновить его через refresh_token
+  if (r.status === 401 && retry) {
+    const rt = localStorage.getItem('omc_refresh');
+    const devId = localStorage.getItem('omc_dev');
+    
+    if (rt && devId) {
+      try {
+        const refreshRes = await fetch('/api/v1/auth/refresh', {
+          method: 'POST',
+          headers: {'Content-Type': 'application/json'},
+          body: JSON.stringify({ refresh_token: rt, device_id: devId })
+        });
+        
+        if (refreshRes.ok) {
+          const data = await refreshRes.json();
+          token = data.access_token;
+          localStorage.setItem('omc_token', token);
+          localStorage.setItem('omc_refresh', data.refresh_token);
+          
+          // Повторяем изначальный запрос с новым токеном
+          opts.headers['Authorization'] = 'Bearer ' + token;
+          return api(path, opts, false);
+        }
+      } catch (e) {
+        console.error('Refresh failed', e);
+      }
+    }
+    
+    // Если обновить не удалось — разлогиниваем
+    localStorage.removeItem('omc_token');
+    localStorage.removeItem('omc_refresh');
+    location.reload();
+    throw new Error('Сессия истекла');
+  }
+  
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.detail || 'Ошибка ' + r.status);
   return data;
@@ -179,14 +206,27 @@ async function doLogin() {
     });
     token = res.access_token;
     localStorage.setItem('omc_token', token);
+    localStorage.setItem('omc_refresh', res.refresh_token); // Сохраняем refresh-токен
     await loadCabinet();
   } catch (e) {
     document.getElementById('loginErr').innerText = e.message;
   }
 }
 
-function logout() {
+// Заменяем функцию logout на асинхронную
+async function logout() {
+  const rt = localStorage.getItem('omc_refresh');
+  if (rt) {
+    try {
+      await fetch('/api/v1/auth/logout', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ refresh_token: rt })
+      });
+    } catch(e) {}
+  }
   localStorage.removeItem('omc_token');
+  localStorage.removeItem('omc_refresh');
   location.reload();
 }
 
