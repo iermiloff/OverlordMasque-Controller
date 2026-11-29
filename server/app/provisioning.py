@@ -49,6 +49,13 @@ async def attach_user_to_node(session: AsyncSession, user: User, node: Node) -> 
 
 async def sync_user(session: AsyncSession, user: User) -> list[str]:
     links = await load_links(session, user.id)
+    if not links:
+        enabled_nodes = (await session.scalars(select(Node).where(Node.enabled.is_(True)))).all()
+        for n in enabled_nodes:
+            await attach_user_to_node(session, user, n)
+        await session.commit()
+        links = await load_links(session, user.id)
+
     used = sum(l.up + l.down for l in links)
     entitled = is_entitled(user, used)
     expiry_ms = int(user.expires_at.timestamp() * 1000) if user.expires_at else 0
