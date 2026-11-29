@@ -71,11 +71,12 @@ class XuiClient:
             "subId": sub_id,
             "comment": comment,
             "tgId": 0,
+            "security": "auto",
+            
             "reset": 0,
-            "resetDay": 0,
+            "resetDay": 1,
             "resetMax": 0,
             "resetWeekday": 0,
-            "security": "auto",
         }
         
         if protocol in ["vless", "vmess"]:
