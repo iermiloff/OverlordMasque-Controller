@@ -339,6 +339,30 @@ CABINET_HTML = r"""<!doctype html>
           <div id="devicesList" class="space-y-2 text-sm"></div>
         </div>
       </div>
+      <div id="chatBox" class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="font-bold">Общий чат сообщества</h3>
+          <span class="text-xs text-zinc-500">Доступен при активной подписке</span>
+        </div>
+        <div id="chatLockedMsg" class="hidden text-sm text-zinc-400 bg-zinc-950 p-4 rounded border border-zinc-800">
+          Чат доступен только пользователям с активной подпиской.
+        </div>
+        <div id="chatActiveArea" class="hidden space-y-3">
+          <div id="chatMessages" class="h-72 overflow-y-auto space-y-2 bg-zinc-950 p-3 rounded border border-zinc-800 text-sm">
+            <div class="text-xs text-zinc-500">Загрузка сообщений...</div>
+          </div>
+          <div id="chatBannedNotice" class="hidden text-xs text-red-400 bg-red-950/40 border border-red-900/60 p-2.5 rounded">
+            Вам ограничена отправка сообщений в чате администратором.
+          </div>
+          <div id="chatForm" class="flex gap-2">
+            <input id="chatInput" type="text" maxlength="1000" placeholder="Написать сообщение..." onkeyup="if(event.key==='Enter') sendChatMsg()" class="w-full bg-zinc-950 border border-zinc-800 rounded px-3 py-2 text-sm focus:outline-none focus:border-red-600" />
+            <button onclick="sendChatMsg()" class="bg-red-700 hover:bg-red-600 font-bold px-4 py-2 rounded text-sm shrink-0 transition">
+              Отправить
+            </button>
+          </div>
+        </div>
+      </div>
+      
       <div id="adminBox" class="hidden border-t-2 border-red-900/60 pt-6 space-y-6">
         <h2 class="text-xl font-black text-red-500">Панель администратора</h2>
 
@@ -384,11 +408,15 @@ CABINET_HTML = r"""<!doctype html>
           </div>
 
           <div class="bg-zinc-900 p-4 rounded-xl border border-zinc-800 space-y-2">
-            <h3 class="font-bold text-sm">4. Ссылки на клиенты</h3>
+            <h3 class="font-bold text-sm">4. Настройки клиентов и чата</h3>
             <input id="sWin" placeholder="Ссылка Windows (.exe / .zip)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
             <input id="sAndroid" placeholder="Ссылка Android (.apk)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
             <input id="sLinux" placeholder="Ссылка Linux (.AppImage / .deb)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
-            <button onclick="saveSettings()" class="w-full bg-red-700 hover:bg-red-600 py-1.5 rounded text-xs font-bold transition">Сохранить ссылки</button>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <input id="sChatDays" type="number" min="0" placeholder="Чат: дней (30)" title="Сколько дней хранить сообщения (0 = бессрочно)" class="bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+              <input id="sChatMax" type="number" min="0" placeholder="Чат: макс. сообщ. (500)" title="Максимум сообщений в истории (0 = без лимита)" class="bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+            </div>
+            <button onclick="saveSettings()" class="w-full bg-red-700 hover:bg-red-600 py-1.5 rounded text-xs font-bold transition">Сохранить настройки</button>
           </div>
         </div>
 
@@ -421,6 +449,8 @@ CABINET_HTML = r"""<!doctype html>
 <script>
 let token = localStorage.getItem('omc_token') || '';
 let isRegisterMode = false;
+let isCurrentAdmin = false;
+let chatPollTimer = null;
 const fmtBytes = b => b === 0 ? '0 Б' : (b / (1024 ** 3)).toFixed(2) + ' ГБ';
 
 let adminUsersPage = 0;
@@ -640,13 +670,132 @@ async function loadCabinet() {
       </div>`;
     }).join('') || 'Тарифы пока не добавлены администратором';
 
-    if (me.is_admin) await loadAdmin();
-  } catch (e) {
+    isCurrentAdmin = !!me.is_admin;
+    await initChat(me.active || me.is_admin);
+
+    if (me.is_admin) {
+      await loadAdmin();
+    } catch (e) {
     if (e.message !== 'Сессия истекла') console.error(e);
   }
 }
+
+const escHtml = s => String(s).replace(/[&<>"']/g, c => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+}[c]));
+
+async function initChat(hasAccess) {
+  if (!hasAccess) {
+    document.getElementById('chatLockedMsg').classList.remove('hidden');
+    document.getElementById('chatActiveArea').classList.add('hidden');
+    return;
+  }
+  document.getElementById('chatLockedMsg').classList.add('hidden');
+  document.getElementById('chatActiveArea').classList.remove('hidden');
+  await loadChatMessages(true);
+  if (!chatPollTimer) {
+    chatPollTimer = setInterval(() => {
+      if (!document.hidden) loadChatMessages(false);
+    }, 5000);
+  }
+}
+
+async function loadChatMessages(scrollToBottom = false) {
+  try {
+    const res = await api('/chat/messages');
+    document.getElementById('chatBannedNotice').classList.toggle('hidden', res.can_write);
+    document.getElementById('chatForm').classList.toggle('hidden', !res.can_write);
+
+    const box = document.getElementById('chatMessages');
+    const wasAtBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 40;
+
+    if (!res.items.length) {
+      box.innerHTML = '<div class="text-xs text-zinc-500">Сообщений пока нет. Напишите первым!</div>';
+      return;
+    }
+
+    box.innerHTML = res.items.map(m => {
+      const time = new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const adminBadge = m.is_admin
+        ? '<span class="ml-1.5 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-red-950 text-red-400 border border-red-800">ADMIN</span>'
+        : '';
+      const nameClass = m.is_admin ? 'text-red-400 font-bold' : 'text-zinc-200 font-semibold';
+      const msgBorder = m.is_admin ? 'border-red-900/50 bg-red-950/10' : 'border-zinc-800/80 bg-zinc-900/60';
+
+      let modBtns = '';
+      if (isCurrentAdmin) {
+        const banBtn = !m.is_admin
+          ? (m.is_banned
+              ? `<button onclick="toggleChatBan(${m.user_id}, false)" class="text-[11px] text-emerald-400 hover:underline ml-2">Разбан</button>`
+              : `<button onclick="toggleChatBan(${m.user_id}, true)" class="text-[11px] text-amber-400 hover:underline ml-2">Бан</button>`)
+          : '';
+        modBtns = `
+          <span class="ml-2">
+            ${banBtn}
+            <button onclick="deleteChatMsg(${m.id})" class="text-[11px] text-red-400 hover:underline ml-2" title="Удалить сообщение">Удалить</button>
+          </span>`;
+      }
+
+      return `
+        <div class="p-2.5 rounded border ${msgBorder}">
+          <div class="flex justify-between items-center text-xs mb-1">
+            <div><span class="${nameClass}">${escHtml(m.login)}</span>${adminBadge}</div>
+            <div class="text-zinc-500 flex items-center">${time}${modBtns}</div>
+          </div>
+          <div class="text-zinc-300 break-words whitespace-pre-wrap">${escHtml(m.text)}</div>
+        </div>`;
+    }).join('');
+
+    if (scrollToBottom || wasAtBottom) {
+      box.scrollTop = box.scrollHeight;
+    }
+  } catch (e) {
+    console.error('Chat error:', e);
+  }
+}
+
+async function sendChatMsg() {
+  const inp = document.getElementById('chatInput');
+  const text = inp.value.trim();
+  if (!text) return;
+  inp.value = '';
+  try {
+    await api('/chat/messages', { method: 'POST', body: JSON.stringify({ text }) });
+    await loadChatMessages(true);
+  } catch (e) {
+    inp.value = text;
+    alert(e.message);
+  }
+}
+
+async function deleteChatMsg(id) {
+  try {
+    await api('/chat/messages/' + id, { method: 'DELETE' });
+    await loadChatMessages(false);
+  } catch (e) { alert(e.message); }
+}
+
+async function toggleChatBan(userId, ban) {
+  const msg = ban
+    ? 'Забанить пользователя в чате и удалить все его сообщения?'
+    : 'Разблокировать пользователя в чате?';
+  if (!confirm(msg)) return;
+  try {
+    if (ban) {
+      await api(`/chat/ban/${userId}?purge=true`, { method: 'POST' });
+    } else {
+      await api(`/chat/ban/${userId}`, { method: 'DELETE' });
+    }
+    await loadChatMessages(false);
+    if (typeof loadAdminUsers === 'function') await loadAdminUsers();
+  } catch (e) { alert(e.message); }
+}
+
 async function loadAdmin() {
   document.getElementById('adminBox').classList.remove('hidden');
+  document.getElementById('sChatDays').value = adminSettings.chat_retention_days || '30';
+  document.getElementById('sChatMax').value = adminSettings.chat_max_messages || '500';
+
   const [nodes, plans, adminSettings] = await Promise.all([
     api('/admin/nodes'),
     api('/admin/plans'),
@@ -686,11 +835,12 @@ async function loadAdminUsers() {
   document.getElementById('adminUsers').innerHTML = res.items.map(u =>
     `<div class="bg-zinc-950 p-3 rounded border border-zinc-800 flex flex-col lg:flex-row flex-wrap justify-between lg:items-center gap-3">
       <div>
-        <b>${u.login}</b> (ID: ${u.id}) · ${u.is_active ? 'Активен' : 'Заблокирован'} · Трафик: ${fmtBytes(u.traffic_used)}
+        <b>${u.login}</b> (ID: ${u.id}) · ${u.is_active ? 'Активен' : 'Заблокирован'} ${u.chat_banned ? '<span class="text-red-400">[Бан чата]</span>' : ''} · Трафик: ${fmtBytes(u.traffic_used)}
         <div class="text-zinc-500 mt-1">До: ${u.expires_at ? new Date(u.expires_at).toLocaleString() : '∞'} | Ноды: ${u.nodes.map(n => `${n.name} [${n.synced ? 'OK' : n.error || 'Wait'}]`).join(', ') || 'нет'}</div>
       </div>
       <div class="flex flex-wrap gap-2 shrink-0">
         <button onclick="addDays(${u.id}, 30)" class="bg-zinc-800 hover:bg-zinc-700 px-2 py-1 rounded transition">+30д</button>
+        ${!u.is_admin ? `<button onclick="toggleChatBan(${u.id}, ${!u.chat_banned})" class="bg-zinc-800 hover:bg-zinc-700 px-2 py-1 rounded transition">${u.chat_banned ? 'Разбан чата' : 'Бан чата'}</button>` : ''}
         <button onclick="editTraffic(${u.id}, ${u.traffic_limit / (1024**3)})" class="bg-zinc-800 hover:bg-zinc-700 px-2 py-1 rounded transition">Трафик</button>
         <button onclick="resyncUser(${u.id})" class="bg-zinc-800 hover:bg-zinc-700 px-2 py-1 rounded transition">Sync</button>
         <button onclick="delUser(${u.id})" class="bg-red-900/60 hover:bg-red-800 px-2 py-1 rounded transition">Удалить</button>
@@ -820,6 +970,8 @@ async function saveSettings() {
     await api('/admin/settings', { method: 'POST', body: JSON.stringify({ key: 'download_win', value: document.getElementById('sWin').value }) });
     await api('/admin/settings', { method: 'POST', body: JSON.stringify({ key: 'download_android', value: document.getElementById('sAndroid').value }) });
     await api('/admin/settings', { method: 'POST', body: JSON.stringify({ key: 'download_linux', value: document.getElementById('sLinux').value }) });
+    await api('/admin/settings', { method: 'POST', body: JSON.stringify({ key: 'chat_retention_days', value: document.getElementById('sChatDays').value || '30' }) });
+    await api('/admin/settings', { method: 'POST', body: JSON.stringify({ key: 'chat_max_messages', value: document.getElementById('sChatMax').value || '500' }) });
     alert('Настройки сохранены!');
   } catch (e) { alert(e.message); }
 }
