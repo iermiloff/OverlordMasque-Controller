@@ -128,7 +128,7 @@ async def public_json_subscription(
         headers_json = quote(json.dumps({"Authorization": f"Basic {basic_token}"}, separators=(",", ":")))
         # userInfo оставляем пустым (чтобы v2rayNG не включал режим Cloudflare WARP),
         # а Basic-авторизацию передаём через query-параметр headers
-        query = f"alpn=h3&sni={quote(host)}&host={quote(host)}&path=%2F&headers={headers_json}"
+        query = f"alpn=h3&sni={quote(host)}&host={quote(host)}&headers={headers_json}"
         uris.append(f"masque://@{host}:{l.node.public_port}?{query}#{remark}")
 
     b64_body = base64.b64encode("\n".join(uris).encode("utf-8")).decode("ascii")
