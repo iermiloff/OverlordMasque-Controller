@@ -162,6 +162,7 @@ async def list_users(
             "login": u.login,
             "is_admin": u.is_admin,
             "is_active": u.is_active,
+            "chat_banned": u.chat_banned,
             "expires_at": u.expires_at.isoformat() if u.expires_at else None,
             "traffic_used": sum(l.up + l.down for l in links),
             "traffic_limit": u.traffic_limit_bytes,
