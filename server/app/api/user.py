@@ -101,7 +101,7 @@ async def public_json_subscription(
                             },
                             "masqueSettings": {
                                 "host": host,
-                                "path": "/",
+                                "path": "",
                                 "headers": {
                                     "Authorization": f"Basic {basic_token}",
                                 },
