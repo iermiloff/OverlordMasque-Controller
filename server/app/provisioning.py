@@ -46,13 +46,18 @@ async def attach_user_to_node(session: AsyncSession, user: User, node: Node) -> 
     await session.flush()
     return link
 
-
 async def sync_user(session: AsyncSession, user: User) -> list[str]:
     links = await load_links(session, user.id)
-    if not links:
-        enabled_nodes = (await session.scalars(select(Node).where(Node.enabled.is_(True)))).all()
-        for n in enabled_nodes:
+    attached_node_ids = {l.node_id for l in links}
+
+    enabled_nodes = (await session.scalars(select(Node).where(Node.enabled.is_(True)))).all()
+    added_any = False
+    for n in enabled_nodes:
+        if n.id not in attached_node_ids:
             await attach_user_to_node(session, user, n)
+            added_any = True
+
+    if added_any:
         await session.commit()
         links = await load_links(session, user.id)
 
@@ -67,7 +72,7 @@ async def sync_user(session: AsyncSession, user: User) -> list[str]:
         client_payload = XuiClient.build_client_payload(
             email=link.xui_email,
             secret=decrypt(link.node_password_enc),
-            protocol=node.protocol, 
+            protocol=node.protocol,
             enable=entitled and node.enabled,
             expiry_ms=expiry_ms,
             total_bytes=user.traffic_limit_bytes,
@@ -93,7 +98,6 @@ async def sync_user(session: AsyncSession, user: User) -> list[str]:
         user.routes_revision += 1
     await session.commit()
     return errors
-
 
 async def collect_stats_once() -> None:
     async with SessionLocal() as s:
