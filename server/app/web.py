@@ -416,14 +416,11 @@ CABINET_HTML = r"""<!doctype html>
         <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800 space-y-3">
           <div class="flex justify-between items-center">
             <h3 class="font-bold">Статистика по серверам</h3>
-            <div class="flex flex-wrap items-center gap-2 text-xs">
-              <button onclick="copySubUrl('v2rayng')" class="bg-zinc-800 hover:bg-zinc-700 px-3 py-1 rounded border border-zinc-700 transition">
-                📋 Подписка (v2rayNG)
+            <div class="flex items-center gap-3 text-xs">
+              <button onclick="copySubUrl()" class="bg-zinc-800 hover:bg-zinc-700 px-3 py-1 rounded border border-zinc-700 transition">
+                📋 Подписка (v2rayNG/Streisand)
               </button>
-              <button onclick="copySubUrl('hiddify')" class="bg-zinc-800 hover:bg-zinc-700 px-3 py-1 rounded border border-zinc-700 transition">
-                🚀 Подписка (Hiddify)
-              </button>
-              <button onclick="rotateSubUrl()" class="text-zinc-400 hover:text-red-400 underline ml-1" title="Выпустить новую ссылку">
+              <button onclick="rotateSubUrl()" class="text-zinc-400 hover:text-red-400 underline" title="Выпустить новую ссылку">
                 Сбросить
               </button>
             </div>
@@ -701,13 +698,11 @@ async function buyPlan(planId) {
   } catch (e) { alert(e.message); }
 }
 
-function copySubUrl(type) {
+function copySubUrl() {
   if (!window.currentSubToken) return alert('Токен подписки не загружен');
-  const base = `${location.origin}/api/v1/sub/${window.currentSubToken}`;
-  const url = type === 'hiddify' ? `${base}?format=hiddify` : base;
-  const label = type === 'hiddify' ? 'Hiddify' : 'v2rayNG';
+  const url = `${location.origin}/api/v1/sub/${window.currentSubToken}`;
   navigator.clipboard.writeText(url)
-    .then(() => alert(`Ссылка подписки для ${label} скопирована!`))
+    .then(() => alert('Ссылка подписки для v2rayNG скопирована!'))
     .catch(() => prompt('Скопируйте ссылку вручную:', url));
 }
 
