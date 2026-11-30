@@ -675,7 +675,8 @@ async function loadCabinet() {
 
     if (me.is_admin) {
       await loadAdmin();
-    } catch (e) {
+    }
+  } catch (e) {
     if (e.message !== 'Сессия истекла') console.error(e);
   }
 }
