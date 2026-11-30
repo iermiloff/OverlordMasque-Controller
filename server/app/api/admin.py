@@ -98,8 +98,16 @@ async def create_node(body: NodeIn, session: AsyncSession = Depends(get_session)
     )
     session.add(node)
     await session.commit()
-    return {"id": node.id}
 
+    if node.enabled:
+        users = (await session.scalars(select(User))).all()
+        for u in users:
+            await attach_user_to_node(session, u, node)
+        await session.commit()
+        for u in users:
+            await sync_user(session, u)
+
+    return {"id": node.id}
 
 @router.post("/nodes/{node_id}/test")
 async def test_node(node_id: int, session: AsyncSession = Depends(get_session)):
