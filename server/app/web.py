@@ -169,7 +169,7 @@ OFFER_HTML = f"""<!doctype html>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Пользовательское соглашение — OverlordMasque Online</title>
-  <script src="https://tailwindcss.com"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans flex flex-col justify-between">
   <div class="max-w-4xl mx-auto p-4 md:p-6">
