@@ -20,6 +20,7 @@ router = APIRouter(prefix="/api/v1", tags=["user"])
 @router.get("/sub/{sub_token}")
 async def public_json_subscription(
     sub_token: str,
+    fmt: str = Query("singbox", alias="format"),
     session: AsyncSession = Depends(get_session),
 ):
     user = await session.scalar(select(User).where(User.sub_token == sub_token))
@@ -46,32 +47,78 @@ async def public_json_subscription(
     active_links = [l for l in links if active and l.node.enabled and l.synced]
     active_links.sort(key=lambda l: (l.node.is_backup, l.node.priority, l.node.id))
 
-    payload = {
-        "provider": "OverlordMasque Online",
-        "protocol": "masque",
-        "active": active,
-        "expires_at": user.expires_at.isoformat() if user.expires_at else None,
-        "traffic": {
-            "up": up_total,
-            "down": down_total,
-            "used": used_total,
-            "limit": user.traffic_limit_bytes,
-        },
-        "servers": [
+    def clean_host(raw: str) -> str:
+        return raw.replace("https://", "").replace("http://", "").strip("/")
+
+    # Исходный компактный JSON для собственного клиента (?format=raw)
+    if fmt == "raw":
+        payload = {
+            "provider": "OverlordMasque Online",
+            "protocol": "masque",
+            "active": active,
+            "expires_at": user.expires_at.isoformat() if user.expires_at else None,
+            "traffic": {
+                "up": up_total,
+                "down": down_total,
+                "used": used_total,
+                "limit": user.traffic_limit_bytes,
+            },
+            "servers": [
+                {
+                    "name": l.node.name,
+                    "protocol": "masque",
+                    "host": clean_host(l.node.public_domain),
+                    "port": l.node.public_port,
+                    "login": l.xui_email,
+                    "password": decrypt(l.node_password_enc),
+                    "is_backup": l.node.is_backup,
+                    "priority": l.node.priority,
+                }
+                for l in active_links
+            ],
+        }
+        return JSONResponse(content=payload, headers=headers)
+
+    server_outbounds = [
+        {
+            "type": "http",
+            "tag": l.node.name,
+            "server": clean_host(l.node.public_domain),
+            "server_port": l.node.public_port,
+            "username": l.xui_email,
+            "password": decrypt(l.node_password_enc),
+            "tls": {
+                "enabled": True,
+                "server_name": clean_host(l.node.public_domain),
+                "alpn": ["h3", "h2"],
+            },
+        }
+        for l in active_links
+    ]
+
+    tags = [s["tag"] for s in server_outbounds] or ["direct"]
+    singbox_config = {
+        "outbounds": [
             {
-                "name": l.node.name,
-                "protocol": "masque",
-                "host": l.node.public_domain,
-                "port": l.node.public_port,
-                "login": l.xui_email,
-                "password": decrypt(l.node_password_enc),
-                "is_backup": l.node.is_backup,
-                "priority": l.node.priority,
-            }
-            for l in active_links
+                "type": "selector",
+                "tag": "proxy",
+                "outbounds": ["auto", *tags],
+            },
+            {
+                "type": "urltest",
+                "tag": "auto",
+                "outbounds": tags,
+                "url": "https://gstatic.com",
+                "interval": "3m",
+            },
+            *server_outbounds,
+            {"type": "direct", "tag": "direct"},
         ],
+        "route": {
+            "final": "proxy",
+        },
     }
-    return JSONResponse(content=payload, headers=headers)
+    return JSONResponse(content=singbox_config, headers=headers)
 
 
 @router.post("/me/sub-token/rotate")
