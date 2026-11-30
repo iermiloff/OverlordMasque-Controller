@@ -20,7 +20,7 @@ router = APIRouter(prefix="/api/v1", tags=["user"])
 @router.get("/sub/{sub_token}")
 async def public_json_subscription(
     sub_token: str,
-    fmt: str = Query("singbox", alias="format"),
+    fmt: str = Query("json", alias="format"),
     session: AsyncSession = Depends(get_session),
 ):
     user = await session.scalar(select(User).where(User.sub_token == sub_token))
@@ -50,75 +50,71 @@ async def public_json_subscription(
     def clean_host(raw: str) -> str:
         return raw.replace("https://", "").replace("http://", "").strip("/")
 
-    # Исходный компактный JSON для собственного клиента (?format=raw)
-    if fmt == "raw":
-        payload = {
-            "provider": "OverlordMasque Online",
-            "protocol": "masque",
-            "active": active,
-            "expires_at": user.expires_at.isoformat() if user.expires_at else None,
-            "traffic": {
-                "up": up_total,
-                "down": down_total,
-                "used": used_total,
-                "limit": user.traffic_limit_bytes,
-            },
-            "servers": [
-                {
-                    "name": l.node.name,
-                    "protocol": "masque",
-                    "host": clean_host(l.node.public_domain),
-                    "port": l.node.public_port,
-                    "login": l.xui_email,
-                    "password": decrypt(l.node_password_enc),
-                    "is_backup": l.node.is_backup,
-                    "priority": l.node.priority,
-                }
-                for l in active_links
-            ],
-        }
-        return JSONResponse(content=payload, headers=headers)
+    # Вариант 1: Xray JSON-массив (?format=json) — v2rayNG принимает его через parseCustomConfigServer
+    if fmt == "json":
+        xray_profiles = []
+        for l in active_links:
+            host = clean_host(l.node.public_domain)
+            secret = decrypt(l.node_password_enc)
+            xray_profiles.append({
+                "remarks": l.node.name,
+                "log": {"loglevel": "warning"},
+                "inbounds": [
+                    {
+                        "tag": "socks",
+                        "port": 10808,
+                        "listen": "127.0.0.1",
+                        "protocol": "socks",
+                        "settings": {"auth": "noauth", "udp": True},
+                        "sniffing": {"enabled": True, "destOverride": ["http", "tls", "quic"]},
+                    }
+                ],
+                "outbounds": [
+                    {
+                        "tag": "proxy",
+                        "protocol": "masque",
+                        "settings": {
+                            "address": host,
+                            "port": l.node.public_port,
+                            "remoteDNS": ["1.1.1.1", "1.0.0.1"],
+                        },
+                        "streamSettings": {
+                            "network": "masque",
+                            "security": "tls",
+                            "tlsSettings": {
+                                "serverName": host,
+                                "alpn": ["h3"],
+                            },
+                            "masqueSettings": {
+                                "host": host,
+                                "path": "/",
+                                "user": l.xui_email,
+                                "pass": secret,
+                            },
+                        },
+                    },
+                    {"tag": "direct", "protocol": "freedom"},
+                    {"tag": "block", "protocol": "blackhole"},
+                ],
+                "routing": {
+                    "domainStrategy": "AsIs",
+                    "rules": [],
+                },
+            })
+        return JSONResponse(content=xray_profiles, headers=headers)
 
-    server_outbounds = [
-        {
-            "type": "http",
-            "tag": l.node.name,
-            "server": clean_host(l.node.public_domain),
-            "server_port": l.node.public_port,
-            "username": l.xui_email,
-            "password": decrypt(l.node_password_enc),
-            "tls": {
-                "enabled": True,
-                "server_name": clean_host(l.node.public_domain),
-                "alpn": ["h3", "h2"],
-            },
-        }
-        for l in active_links
-    ]
+    uris = []
+    for l in active_links:
+        host = clean_host(l.node.public_domain)
+        secret = quote(decrypt(l.node_password_enc))
+        remark = quote(l.node.name)
+        # MasqueFmt.parse требует непустой query и alpn=h3 или alpn=h2
+        query = f"alpn=h3&sni={quote(host)}&host={quote(host)}&path=%2F&address=172.16.0.2%2F32&dns=1.1.1.1"
+        uris.append(f"masque://{secret}@{host}:{l.node.public_port}?{query}#{remark}")
 
-    tags = [s["tag"] for s in server_outbounds] or ["direct"]
-    singbox_config = {
-        "outbounds": [
-            {
-                "type": "selector",
-                "tag": "proxy",
-                "outbounds": ["auto", *tags],
-            },
-            {
-                "type": "urltest",
-                "tag": "auto",
-                "outbounds": tags,
-                "url": "https://gstatic.com",
-                "interval": "3m",
-            },
-            *server_outbounds,
-            {"type": "direct", "tag": "direct"},
-        ],
-        "route": {
-            "final": "proxy",
-        },
-    }
-    return JSONResponse(content=singbox_config, headers=headers)
+    b64_body = base64.b64encode("\n".join(uris).encode("utf-8")).decode("ascii")
+    return PlainTextResponse(content=b64_body, headers=headers)
+
 
 
 @router.post("/me/sub-token/rotate")
