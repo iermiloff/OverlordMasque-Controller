@@ -416,11 +416,14 @@ CABINET_HTML = r"""<!doctype html>
         <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800 space-y-3">
           <div class="flex justify-between items-center">
             <h3 class="font-bold">Статистика по серверам</h3>
-            <div class="flex items-center gap-3 text-xs">
-              <button onclick="copySubUrl()" class="bg-zinc-800 hover:bg-zinc-700 px-3 py-1 rounded border border-zinc-700 transition">
-                {} JSON-подписка
+            <div class="flex flex-wrap items-center gap-2 text-xs">
+              <button onclick="copySubUrl('v2rayng')" class="bg-zinc-800 hover:bg-zinc-700 px-3 py-1 rounded border border-zinc-700 transition">
+                📋 Подписка (v2rayNG)
               </button>
-              <button onclick="rotateSubUrl()" class="text-zinc-400 hover:text-red-400 underline" title="Выпустить новую ссылку">
+              <button onclick="copySubUrl('hiddify')" class="bg-zinc-800 hover:bg-zinc-700 px-3 py-1 rounded border border-zinc-700 transition">
+                🚀 Подписка (Hiddify)
+              </button>
+              <button onclick="rotateSubUrl()" class="text-zinc-400 hover:text-red-400 underline ml-1" title="Выпустить новую ссылку">
                 Сбросить
               </button>
             </div>
