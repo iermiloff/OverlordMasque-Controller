@@ -1,8 +1,10 @@
 import secrets
+import json
+import secrets
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,10 +19,21 @@ from ..config import settings as env_settings
 
 router = APIRouter(prefix="/api/v1", tags=["user"])
 
+import base64
+import json
+import secrets
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi.responses import JSONResponse, PlainTextResponse
+from sqlalchemy import delete, select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
 @router.get("/sub/{sub_token}")
 async def public_json_subscription(
     sub_token: str,
-    fmt: str = Query("json", alias="format"),
+    fmt: str = Query("uri", alias="format"),
     session: AsyncSession = Depends(get_session),
 ):
     user = await session.scalar(select(User).where(User.sub_token == sub_token))
@@ -50,12 +63,13 @@ async def public_json_subscription(
     def clean_host(raw: str) -> str:
         return raw.replace("https://", "").replace("http://", "").strip("/")
 
-    # Вариант 1: Xray JSON-массив (?format=json) — v2rayNG принимает его через parseCustomConfigServer
+    # Вариант 1: Полный Xray JSON-массив (?format=json) с правильным Basic Auth в masqueSettings.headers
     if fmt == "json":
         xray_profiles = []
         for l in active_links:
             host = clean_host(l.node.public_domain)
             secret = decrypt(l.node_password_enc)
+            basic_token = base64.b64encode(f"{l.xui_email}:{secret}".encode("utf-8")).decode("ascii")
             xray_profiles.append({
                 "remarks": l.node.name,
                 "log": {"loglevel": "warning"},
@@ -88,8 +102,9 @@ async def public_json_subscription(
                             "masqueSettings": {
                                 "host": host,
                                 "path": "/",
-                                "user": l.xui_email,
-                                "pass": secret,
+                                "headers": {
+                                    "Authorization": f"Basic {basic_token}",
+                                },
                             },
                         },
                     },
@@ -103,19 +118,21 @@ async def public_json_subscription(
             })
         return JSONResponse(content=xray_profiles, headers=headers)
 
+    # Вариант 2 (по умолчанию): Base64-список нативных URI masque:// для v2rayNG
     uris = []
     for l in active_links:
         host = clean_host(l.node.public_domain)
-        secret = quote(decrypt(l.node_password_enc))
+        secret = decrypt(l.node_password_enc)
         remark = quote(l.node.name)
-        # MasqueFmt.parse требует непустой query и alpn=h3 или alpn=h2
-        query = f"alpn=h3&sni={quote(host)}&host={quote(host)}&path=%2F&address=172.16.0.2%2F32&dns=1.1.1.1"
-        uris.append(f"masque://{secret}@{host}:{l.node.public_port}?{query}#{remark}")
+        basic_token = base64.b64encode(f"{l.xui_email}:{secret}".encode("utf-8")).decode("ascii")
+        headers_json = quote(json.dumps({"Authorization": f"Basic {basic_token}"}, separators=(",", ":")))
+        # userInfo оставляем пустым (чтобы v2rayNG не включал режим Cloudflare WARP),
+        # а Basic-авторизацию передаём через query-параметр headers
+        query = f"alpn=h3&sni={quote(host)}&host={quote(host)}&path=%2F&headers={headers_json}"
+        uris.append(f"masque://@{host}:{l.node.public_port}?{query}#{remark}")
 
     b64_body = base64.b64encode("\n".join(uris).encode("utf-8")).decode("ascii")
     return PlainTextResponse(content=b64_body, headers=headers)
-
-
 
 @router.post("/me/sub-token/rotate")
 async def rotate_sub_token(
