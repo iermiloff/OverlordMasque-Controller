@@ -6,11 +6,15 @@ router = APIRouter(tags=["web"])
 FOOTER_HTML = """
 <footer class="border-t border-zinc-800 mt-14 pt-6 pb-8 text-xs text-zinc-500">
   <div class="max-w-6xl mx-auto px-4 md:px-6 flex flex-col md:flex-row justify-between items-center gap-4">
-    <div>© 2026 OverlordMasque Online. Технология защищённого туннелирования IETF MASQUE (RFC 9298).</div>
+    <div>
+      © 2026 OverlordMasque Online · Поддержка:
+      <a href="mailto:support@overlordgateway.ru" class="text-zinc-300 hover:text-white underline transition">support@overlordgateway.ru</a>
+    </div>
     <div class="flex flex-wrap gap-5">
       <a href="/" class="hover:text-zinc-300 transition">Главная</a>
+      <a href="/protocol" class="hover:text-zinc-300 transition">О протоколе MASQUE</a>
       <a href="/cabinet" class="hover:text-zinc-300 transition">Личный кабинет</a>
-      <a href="/offer" class="hover:text-zinc-300 transition">Публичная оферта</a>
+      <a href="/offer" class="hover:text-zinc-300 transition">Пользовательское соглашение</a>
       <a href="/privacy" class="hover:text-zinc-300 transition">Политика конфиденциальности</a>
     </div>
   </div>
@@ -281,7 +285,7 @@ OFFER_HTML = f"""<!doctype html>
 
       <div>
         <h2 class="font-bold text-base text-white mb-1">10. Контактная информация</h2>
-        <p>10.1. По всем вопросам работы Сервиса, оплаты и возвратов Пользователь может обратиться в службу поддержки: <strong>https://t.me/overlordgate</strong> (а также через общий чат в личном кабинете для авторизованных пользователей).</p>
+        <p>10.1. По всем вопросам работы Сервиса, оплаты и возвратов Пользователь может обратиться в службу поддержки по электронной почте: <a href="mailto:support@overlordgateway.ru" class="text-red-400 hover:underline font-semibold">support@overlordgateway.ru</a> (а также через общий чат в личном кабинете для авторизованных пользователей).</p>
         <p class="mt-1">10.2. Регистрируясь в Сервисе и/или производя оплату тарифного плана, Пользователь подтверждает, что ознакомлен с настоящим Соглашением и принимает его условия в полном объёме.</p>
       </div>
     </div>
