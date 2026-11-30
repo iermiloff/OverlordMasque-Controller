@@ -6,8 +6,8 @@ from sqlalchemy import delete, desc, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db import get_session
-from ..deps import get_current_user, require_admin
-from ..models import ChatMessage, SystemSetting, User
+from ..deps import current_admin, current_user
+from ..models import ChatMessage, Setting, User
 from ..provisioning import is_entitled, load_links
 
 router = APIRouter(prefix="/api/v1/chat", tags=["chat"])
@@ -35,8 +35,8 @@ async def _ensure_chat_access(session: AsyncSession, user: User, for_write: bool
 
 
 async def _rotate_chat(session: AsyncSession) -> None:
-    days_row = await session.scalar(select(SystemSetting).where(SystemSetting.key == "chat_retention_days"))
-    max_row = await session.scalar(select(SystemSetting).where(SystemSetting.key == "chat_max_messages"))
+    days_row = await session.get(Setting, "chat_retention_days")
+    max_row = await session.get(Setting, "chat_max_messages")
 
     retention_days = int(days_row.value) if days_row and days_row.value.isdigit() else 30
     max_messages = int(max_row.value) if max_row and max_row.value.isdigit() else 500
@@ -58,7 +58,7 @@ async def _rotate_chat(session: AsyncSession) -> None:
 @router.get("/messages")
 async def get_messages(
     limit: int = 100,
-    user: User = Depends(get_current_user),
+    user: User = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ):
     await _ensure_chat_access(session, user, for_write=False)
@@ -69,7 +69,6 @@ async def get_messages(
     ).all()
     rows.reverse()
 
-    # Подтягиваем статус бана авторов для отображения кнопки в интерфейсе админа
     banned_ids: set[int] = set()
     if user.is_admin and rows:
         user_ids = {r.user_id for r in rows}
@@ -98,7 +97,7 @@ async def get_messages(
 async def send_message(
     body: ChatSendIn,
     request: Request,
-    user: User = Depends(get_current_user),
+    user: User = Depends(current_user),
     session: AsyncSession = Depends(get_session),
 ):
     await _ensure_chat_access(session, user, for_write=True)
@@ -130,7 +129,7 @@ async def send_message(
 @router.delete("/messages/{msg_id}")
 async def delete_message(
     msg_id: int,
-    _: User = Depends(require_admin),
+    _: User = Depends(current_admin),
     session: AsyncSession = Depends(get_session),
 ):
     await session.execute(delete(ChatMessage).where(ChatMessage.id == msg_id))
@@ -142,7 +141,7 @@ async def delete_message(
 async def ban_user_in_chat(
     target_user_id: int,
     purge: bool = True,
-    admin: User = Depends(require_admin),
+    admin: User = Depends(current_admin),
     session: AsyncSession = Depends(get_session),
 ):
     if target_user_id == admin.id:
@@ -161,7 +160,7 @@ async def ban_user_in_chat(
 @router.delete("/ban/{target_user_id}")
 async def unban_user_in_chat(
     target_user_id: int,
-    _: User = Depends(require_admin),
+    _: User = Depends(current_admin),
     session: AsyncSession = Depends(get_session),
 ):
     await session.execute(update(User).where(User.id == target_user_id).values(chat_banned=False))
