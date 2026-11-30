@@ -1,3 +1,4 @@
+import secrets
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -5,10 +6,10 @@ from fastapi.responses import JSONResponse
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from ..crypto import decrypt
+from ..config import settings as env_settings
 from ..db import get_session
 from ..deps import current_user, rate_limit
-from ..models import Device, Plan, RefreshToken, User
+from ..models import Device, Plan, RefreshToken, Setting, User
 from ..provisioning import is_entitled, load_links
 from ..security import decrypt
 from ..models import Setting, User
@@ -43,6 +44,7 @@ async def public_json_subscription(
     }
 
     active_links = [l for l in links if active and l.node.enabled and l.synced]
+    active_links.sort(key=lambda l: (l.node.is_backup, l.node.priority, l.node.id))
 
     payload = {
         "provider": "OverlordMasque Online",
@@ -98,6 +100,7 @@ async def get_me(user: User = Depends(current_user), session: AsyncSession = Dep
     return {
         "id": user.id,
         "login": user.login,
+        "sub_token": user.sub_token,
         "is_admin": user.is_admin,
         "active": entitled,
         "expires_at": user.expires_at.isoformat() if user.expires_at else None,
