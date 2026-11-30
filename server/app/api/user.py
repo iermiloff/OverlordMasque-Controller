@@ -33,7 +33,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 @router.get("/sub/{sub_token}")
 async def public_json_subscription(
     sub_token: str,
-    fmt: str = Query("uri", alias="format"),
     session: AsyncSession = Depends(get_session),
 ):
     user = await session.scalar(select(User).where(User.sub_token == sub_token))
@@ -63,43 +62,6 @@ async def public_json_subscription(
     def clean_host(raw: str) -> str:
         return raw.replace("https://", "").replace("http://", "").strip("/")
 
-    # 1. Формат для Hiddify (?format=hiddify)
-    if fmt == "hiddify":
-        server_outbounds = [
-            {
-                "type": "masque",
-                "tag": l.node.name,
-                "server": clean_host(l.node.public_domain),
-                "server_port": l.node.public_port,
-                "username": l.xui_email,
-                "password": decrypt(l.node_password_enc),
-                "tls": {
-                    "enabled": True,
-                    "server_name": clean_host(l.node.public_domain),
-                    "alpn": ["h3", "h2"],
-                },
-            }
-            for l in active_links
-        ]
-        tags = [s["tag"] for s in server_outbounds] or ["direct"]
-        singbox_config = {
-            "outbounds": [
-                {"type": "selector", "tag": "proxy", "outbounds": ["auto", *tags]},
-                {
-                    "type": "urltest",
-                    "tag": "auto",
-                    "outbounds": tags,
-                    "url": "https://gstatic.com",
-                    "interval": "3m",
-                },
-                *server_outbounds,
-                {"type": "direct", "tag": "direct"},
-            ],
-            "route": {"final": "proxy"},
-        }
-        return JSONResponse(content=singbox_config, headers=headers)
-
-    # 2. По умолчанию: нативный Base64 URI masque:// для v2rayNG
     uris = []
     for l in active_links:
         host = clean_host(l.node.public_domain)
@@ -112,6 +74,7 @@ async def public_json_subscription(
 
     b64_body = base64.b64encode("\n".join(uris).encode("utf-8")).decode("ascii")
     return PlainTextResponse(content=b64_body, headers=headers)
+
 
 @router.post("/me/sub-token/rotate")
 async def rotate_sub_token(
