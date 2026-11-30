@@ -90,7 +90,7 @@ LANDING_HTML = f"""<!doctype html>
     <section id="plans" class="max-w-6xl mx-auto px-4 md:px-6 py-10 border-t border-zinc-900">
       <div class="mb-6">
         <h2 class="text-2xl font-bold text-white">Тарифные планы</h2>
-        <p class="text-sm text-zinc-400 mt-1">Мгновенная активация доступа после оплаты через СБП, банковскую карту или криптовалюту</p>
+        <p class="text-sm text-zinc-400 mt-1">Мгновенная активация доступа после оплаты</p>
       </div>
       <div id="publicPlansGrid" class="grid grid-cols-1 md:grid-cols-3 gap-5">
         <div class="bg-zinc-900 p-6 rounded-xl border border-zinc-800 text-sm text-zinc-400">
@@ -325,7 +325,7 @@ CABINET_HTML = r"""<!doctype html>
       </div>
 
       <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
-        <h3 class="font-bold mb-3">Продление подписки (СБП / Карты / Крипта)</h3>
+        <h3 class="font-bold mb-3">Продление подписки</h3>
         <div id="plansGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
       </div>
 
