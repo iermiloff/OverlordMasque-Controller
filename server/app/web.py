@@ -3,55 +3,303 @@ from fastapi.responses import HTMLResponse
 
 router = APIRouter(tags=["web"])
 
+FOOTER_HTML = """
+<footer class="border-t border-zinc-800 mt-14 pt-6 pb-8 text-xs text-zinc-500">
+  <div class="max-w-6xl mx-auto px-4 md:px-6 flex flex-col md:flex-row justify-between items-center gap-4">
+    <div>© 2026 OverlordMasque Online. Технология защищённого туннелирования IETF MASQUE (RFC 9298).</div>
+    <div class="flex flex-wrap gap-5">
+      <a href="/" class="hover:text-zinc-300 transition">Главная</a>
+      <a href="/cabinet" class="hover:text-zinc-300 transition">Личный кабинет</a>
+      <a href="/offer" class="hover:text-zinc-300 transition">Публичная оферта</a>
+      <a href="/privacy" class="hover:text-zinc-300 transition">Политика конфиденциальности</a>
+    </div>
+  </div>
+</footer>
+"""
+
+LANDING_HTML = f"""<!doctype html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>OverlordMasque Online — Защищённое сетевое туннелирование (IETF MASQUE / HTTP/3)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans flex flex-col justify-between">
+  <div>
+    <header class="border-b border-zinc-800">
+      <div class="max-w-6xl mx-auto p-4 md:p-6 flex justify-between items-center">
+        <a href="/" class="text-xl md:text-2xl font-black tracking-wider text-red-600">OVERLORD MASQUE ONLINE</a>
+        <div class="flex items-center gap-3">
+          <a href="#plans" class="hidden sm:inline-block text-sm text-zinc-300 hover:text-white px-3 py-1.5 transition">Тарифы</a>
+          <a href="#clients" class="hidden sm:inline-block text-sm text-zinc-300 hover:text-white px-3 py-1.5 transition">Клиенты</a>
+          <a href="/cabinet" class="text-sm bg-red-700 hover:bg-red-600 font-bold px-4 py-2 rounded transition">
+            Личный кабинет
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <section class="max-w-6xl mx-auto px-4 md:px-6 pt-12 pb-10">
+      <div class="max-w-3xl">
+        <div class="inline-block text-xs font-semibold uppercase tracking-wider text-red-400 bg-red-950/50 border border-red-900/60 px-3 py-1 rounded-full mb-4">
+          Стандарт IETF MASQUE · RFC 9298 · HTTP/3 &amp; QUIC
+        </div>
+        <h1 class="text-3xl md:text-5xl font-black tracking-tight leading-tight text-white">
+          Защищённый сетевой канал с максимальной приватностью
+        </h1>
+        <p class="text-zinc-400 text-base md:text-lg mt-4 leading-relaxed">
+          Сервис криптографического туннелирования трафика на базе современного стандарта IETF MASQUE поверх HTTP/3.
+          Надёжное шифрование соединения в публичных Wi-Fi сетях, защита удалённого доступа и полная анонимность без сбора персональных данных.
+        </p>
+        <div class="flex flex-wrap gap-3 mt-7">
+          <a href="/cabinet?mode=register" class="bg-red-700 hover:bg-red-600 text-white font-bold px-6 py-3 rounded-lg transition">
+            Создать аккаунт
+          </a>
+          <a href="#plans" class="bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-200 font-semibold px-6 py-3 rounded-lg transition">
+            Посмотреть тарифы
+          </a>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5 mt-12">
+        <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
+          <div class="text-red-500 font-bold text-sm uppercase tracking-wider mb-1">Протокол нового поколения</div>
+          <h3 class="font-bold text-lg text-white">IETF MASQUE (HTTP/3)</h3>
+          <p class="text-sm text-zinc-400 mt-2">
+            Мультиплексирование потоков поверх QUIC устраняет задержки при смене сети и устойчиво к потерям пакетов.
+          </p>
+        </div>
+        <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
+          <div class="text-red-500 font-bold text-sm uppercase tracking-wider mb-1">Zero-Data регистрация</div>
+          <h3 class="font-bold text-lg text-white">Без почты и телефона</h3>
+          <p class="text-sm text-zinc-400 mt-2">
+            Для создания учётной записи требуются только логин и пароль. Мы не запрашиваем email, телефон и не ведём журналы трафика.
+          </p>
+        </div>
+        <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
+          <div class="text-red-500 font-bold text-sm uppercase tracking-wider mb-1">Собственные приложения</div>
+          <h3 class="font-bold text-lg text-white">Windows, Android и Linux</h3>
+          <p class="text-sm text-zinc-400 mt-2">
+            Единая подписка работает на нескольких устройствах с автоматической синхронизацией маршрутов и резервными серверами.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="plans" class="max-w-6xl mx-auto px-4 md:px-6 py-10 border-t border-zinc-900">
+      <div class="mb-6">
+        <h2 class="text-2xl font-bold text-white">Тарифные планы</h2>
+        <p class="text-sm text-zinc-400 mt-1">Мгновенная активация доступа после оплаты через СБП, банковскую карту или криптовалюту</p>
+      </div>
+      <div id="publicPlansGrid" class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="bg-zinc-900 p-6 rounded-xl border border-zinc-800 text-sm text-zinc-400">
+          Загрузка актуальных тарифов...
+        </div>
+      </div>
+    </section>
+
+    <section id="clients" class="max-w-6xl mx-auto px-4 md:px-6 py-10 border-t border-zinc-900">
+      <div class="bg-zinc-900 p-6 rounded-xl border border-zinc-800 flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+        <div>
+          <h2 class="text-xl font-bold text-white">Фирменный клиент OverlordMasque</h2>
+          <p class="text-sm text-zinc-400 mt-1">Скачайте приложение для вашей платформы и войдите по логину и паролю.</p>
+        </div>
+        <div id="publicDownloadLinks" class="flex flex-wrap gap-3 text-sm shrink-0">
+          <a href="/cabinet" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🪟 Windows</a>
+          <a href="/cabinet" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🤖 Android</a>
+          <a href="/cabinet" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🐧 Linux</a>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  {FOOTER_HTML}
+
+<script>
+async function initLanding() {{
+  try {{
+    const [plansRes, settingsRes] = await Promise.all([
+      fetch('/api/v1/plans'),
+      fetch('/api/v1/settings')
+    ]);
+    if (plansRes.ok) {{
+      const plans = await plansRes.json();
+      const grid = document.getElementById('publicPlansGrid');
+      if (!plans.length) {{
+        grid.innerHTML = '<div class="bg-zinc-900 p-6 rounded-xl border border-zinc-800 text-sm text-zinc-400">Тарифы скоро появятся.</div>';
+      }} else {{
+        grid.innerHTML = plans.map(p => `
+          <div class="bg-zinc-900 p-6 rounded-xl border border-zinc-800 hover:border-red-800/70 transition flex flex-col justify-between">
+            <div>
+              <div class="text-lg font-bold text-white">${{p.title}}</div>
+              <div class="text-3xl font-black text-red-500 mt-3">${{p.price}} ₽</div>
+              <ul class="mt-4 space-y-2 text-sm text-zinc-400">
+                <li>• Срок действия: <span class="text-zinc-200">${{p.days}} дн.</span></li>
+                <li>• Объём трафика: <span class="text-zinc-200">${{p.traffic_gb ? p.traffic_gb + ' ГБ' : 'Безлимит'}}</span></li>
+                <li>• Протокол: <span class="text-zinc-200">IETF MASQUE (HTTP/3)</span></li>
+                <li>• Платформы: <span class="text-zinc-200">Windows, Android, Linux</span></li>
+              </ul>
+            </div>
+            <a href="/cabinet?plan=${{p.id}}" class="mt-6 block text-center w-full bg-red-700 hover:bg-red-600 text-white font-bold py-2.5 rounded-lg transition">
+              Подключить
+            </a>
+          </div>
+        `).join('');
+      }}
+    }}
+    if (settingsRes.ok) {{
+      const links = await settingsRes.json();
+      document.getElementById('publicDownloadLinks').innerHTML = `
+        <a href="${{links.download_win || '/cabinet'}}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🪟 Windows</a>
+        <a href="${{links.download_android || '/cabinet'}}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🤖 Android</a>
+        <a href="${{links.download_linux || '/cabinet'}}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🐧 Linux</a>
+      `;
+    }}
+  }} catch (e) {{ console.error(e); }}
+}}
+initLanding();
+</script>
+</body>
+</html>
+"""
+OFFER_HTML = f"""<!doctype html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Публичная оферта — OverlordMasque Online</title>
+  <script src="https://tailwindcss.com"></script>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans flex flex-col justify-between">
+  <div class="max-w-4xl mx-auto p-4 md:p-6">
+    <header class="flex justify-between items-center border-b border-zinc-800 pb-4 mb-6">
+      <a href="/" class="text-xl font-black tracking-wider text-red-600">OVERLORD MASQUE ONLINE</a>
+      <a href="/cabinet" class="text-sm bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5 rounded transition">Личный кабинет</a>
+    </header>
+
+    <div class="bg-zinc-900 p-6 md:p-8 rounded-xl border border-zinc-800 space-y-5 text-sm text-zinc-300 leading-relaxed">
+      <h1 class="text-2xl font-bold text-white">Публичная оферта о предоставлении доступа к сервису</h1>
+
+      <div>
+        <h2 class="font-bold text-base text-white mb-1">1. Общие положения</h2>
+        <p>1.1. Настоящий документ является официальным публичным предложением (офертой) сервиса «OverlordMasque Online» (далее — Исполнитель) заключить договор на предоставление удалённого доступа к программно-аппаратному комплексу защищённого сетевого туннелирования на базе протокола IETF MASQUE (RFC 9298 / HTTP/3).</p>
+        <p class="mt-1">1.2. Акцептом оферты является регистрация учётной записи на сайте и оплата выбранного тарифного плана.</p>
+      </div>
+
+      <div>
+        <h2 class="font-bold text-base text-white mb-1">2. Предмет договора и порядок оказания услуг</h2>
+        <p>2.1. Исполнитель предоставляет Пользователю неисключительное право доступа к серверам криптографического туннелирования трафика в пределах оплаченного срока действия подписки, объёма трафика и лимита одновременно подключаемых устройств.</p>
+        <p class="mt-1">2.2. Услуга считается оказанной надлежащим образом в момент автоматической активации подписки и выдачи параметров подключения в личном кабинете Пользователя.</p>
+      </div>
+
+      <div>
+        <h2 class="font-bold text-base text-white mb-1">3. Ограничения и ответственность сторон</h2>
+        <p>3.1. Пользователь обязуется использовать сервис исключительно в законных целях (защита соединения в публичных сетях, шифрование корпоративного и личного трафика) и не использовать инфраструктуру Исполнителя для рассылки спама, проведения сетевых атак (DDoS), сканирования портов и иных действий, нарушающих законодательство.</p>
+        <p class="mt-1">3.2. При нарушении пункта 3.1 Исполнитель вправе приостановить доступ учётной записи без компенсации остатка средств.</p>
+      </div>
+
+      <div>
+        <h2 class="font-bold text-base text-white mb-1">4. Стоимость и порядок возврата средств</h2>
+        <p>4.1. Актуальная стоимость тарифов указана на главной странице сайта и в личном кабинете в российских рублях. Оплата производится через подключённые платёжные шлюзы.</p>
+        <p class="mt-1">4.2. Поскольку доступ к цифровой инфраструктуре предоставляется мгновенно после оплаты, возврат денежных средств за активированный период возможен только в случае полной технической недоступности серверов Исполнителя свыше 24 часов подряд по вине Исполнителя.</p>
+      </div>
+    </div>
+  </div>
+  {FOOTER_HTML}
+</body>
+</html>
+"""
+
+PRIVACY_HTML = f"""<!doctype html>
+<html lang="ru" class="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Политика конфиденциальности — OverlordMasque Online</title>
+  <script src="https://tailwindcss.com"></script>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans flex flex-col justify-between">
+  <div class="max-w-4xl mx-auto p-4 md:p-6">
+    <header class="flex justify-between items-center border-b border-zinc-800 pb-4 mb-6">
+      <a href="/" class="text-xl font-black tracking-wider text-red-600">OVERLORD MASQUE ONLINE</a>
+      <a href="/cabinet" class="text-sm bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5 rounded transition">Личный кабинет</a>
+    </header>
+
+    <div class="bg-zinc-900 p-6 md:p-8 rounded-xl border border-zinc-800 space-y-5 text-sm text-zinc-300 leading-relaxed">
+      <h1 class="text-2xl font-bold text-white">Политика конфиденциальности (No-Logs)</h1>
+
+      <div>
+        <h2 class="font-bold text-base text-white mb-1">1. Принцип минимизации данных</h2>
+        <p>1.1. Сервис «OverlordMasque Online» спроектирован по принципу Zero-Data: для регистрации и использования сервиса не требуется указание адреса электронной почты (email), номера телефона, фамилии, имени или документов.</p>
+        <p class="mt-1">1.2. Для функционирования учётной записи в базе данных хранятся только придуманный Пользователем логин, криптографический хэш пароля (Argon2), срок действия подписки и технические идентификаторы привязанных устройств.</p>
+      </div>
+
+      <div>
+        <h2 class="font-bold text-base text-white mb-1">2. Отсутствие журналирования трафика (No-Logs)</h2>
+        <p>2.1. Исполнитель не ведёт журналы (логи) сетевой активности Пользователей: мы не записываем историю посещаемых веб-ресурсов, DNS-запросы, содержимое передаваемых пакетов и IP-адреса назначения.</p>
+        <p class="mt-1">2.2. На серверах учитывается исключительно суммарный объём принятых и переданных байтов для контроля соблюдения лимита выбранного тарифного плана.</p>
+      </div>
+
+      <div>
+        <h2 class="font-bold text-base text-white mb-1">3. Обработка платежей</h2>
+        <p>3.1. Платёжные операции обрабатываются на стороне сертифицированных платёжных провайдеров. Исполнитель не получает и не хранит реквизиты банковских карт или электронных кошельков Пользователя, получая от шлюза только уникальный идентификатор транзакции и статус оплаты.</p>
+      </div>
+    </div>
+  </div>
+  {FOOTER_HTML}
+</body>
+</html>
+"""
 CABINET_HTML = r"""<!doctype html>
 <html lang="ru" class="dark">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>OverlordMasque Online — Кабинет</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://tailwindcss.com"></script>
 </head>
-<body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans">
-  <div class="max-w-6xl mx-auto p-4 md:p-6">
+<body class="bg-zinc-950 text-zinc-100 min-h-screen font-sans flex flex-col justify-between">
+  <div class="max-w-6xl w-full mx-auto p-4 md:p-6">
     <header class="flex justify-between items-center border-b border-zinc-800 pb-4 mb-6">
-      <h1 class="text-xl md:text-2xl font-black tracking-wider text-red-600">OVERLORD MASQUE ONLINE</h1>
-      <button id="btnLogout" onclick="logout()" class="hidden text-sm bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5 rounded transition">
-        Выйти
-      </button>
+      <a href="/" class="text-2xl font-black tracking-wider text-red-600">OVERLORD MASQUE ONLINE</a>
+      <div class="flex items-center gap-2">
+        <a href="/" class="text-sm bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 px-3 py-1.5 rounded transition">На главную</a>
+        <button id="btnLogout" onclick="logout()" class="hidden text-sm bg-zinc-800 hover:bg-zinc-700 px-3 py-1.5 rounded transition">
+          Выйти
+        </button>
+      </div>
     </header>
 
     <div id="payBanner" class="hidden mb-4 p-3 rounded-lg border text-sm"></div>
 
-    <!-- ФОРМА ВХОДА И РЕГИСТРАЦИИ -->
-    <div id="loginBox" class="max-w-md mx-auto bg-zinc-900 p-6 rounded-xl border border-zinc-800">
-      <h2 class="text-lg font-bold mb-4" id="authTitle">Вход в личный кабинет</h2>
-      
-      <!-- Поля входа -->
-      <div id="loginFields">
-        <input id="inpLogin" placeholder="Логин" class="w-full mb-3 px-3 py-2 bg-zinc-950 border border-zinc-700 rounded focus:outline-none focus:border-red-500" />
-        <input id="inpPass" type="password" placeholder="Пароль" class="w-full mb-4 px-3 py-2 bg-zinc-950 border border-zinc-700 rounded focus:outline-none focus:border-red-500" />
+    <div id="loginBox" class="max-w-md mx-auto bg-zinc-900 p-6 rounded-xl border border-zinc-800 mt-10">
+      <h2 id="authTitle" class="text-lg font-bold mb-4">Вход в личный кабинет</h2>
+      <div id="loginFields" class="space-y-3">
+        <input id="inpLogin" type="text" placeholder="Логин" class="w-full bg-zinc-950 border border-zinc-800 rounded px-3 py-2 text-sm focus:outline-none focus:border-red-600" />
+        <input id="inpPass" type="password" placeholder="Пароль" class="w-full bg-zinc-950 border border-zinc-800 rounded px-3 py-2 text-sm focus:outline-none focus:border-red-600" />
       </div>
-
-      <!-- Поля регистрации (скрыты) -->
-      <div id="registerFields" class="hidden">
-        <input id="regLogin" placeholder="Логин" class="w-full mb-3 px-3 py-2 bg-zinc-950 border border-zinc-700 rounded focus:outline-none focus:border-red-500" />
-        <input id="regPass" type="password" placeholder="Пароль (мин. 8 симв.)" class="w-full mb-3 px-3 py-2 bg-zinc-950 border border-zinc-700 rounded focus:outline-none focus:border-red-500" />
-        
-        <div class="flex items-center gap-2 mb-4">
-            <img id="captchaImage" class="h-10 rounded border border-zinc-700 cursor-pointer bg-zinc-800" onclick="loadCaptcha()" title="Нажмите, чтобы обновить" alt="Капча" />
-            <input id="regCaptcha" placeholder="Код с картинки" class="w-full px-3 py-2 bg-zinc-950 border border-zinc-700 rounded focus:outline-none focus:border-red-500" />
+      <div id="registerFields" class="hidden space-y-3">
+        <input id="regLogin" type="text" placeholder="Логин (3-32 символа: a-z, 0-9, _)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-3 py-2 text-sm focus:outline-none focus:border-red-600" />
+        <input id="regPass" type="password" placeholder="Пароль (минимум 6 символов)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-3 py-2 text-sm focus:outline-none focus:border-red-600" />
+        <div class="flex gap-2 items-center">
+          <img id="captchaImage" src="" alt="Капча" class="h-10 rounded border border-zinc-700 bg-zinc-950 cursor-pointer" onclick="loadCaptcha()" title="Нажмите, чтобы обновить" />
+          <input id="regCaptcha" type="text" placeholder="Код с картинки" class="w-full bg-zinc-950 border border-zinc-800 rounded px-3 py-2 text-sm focus:outline-none focus:border-red-600" />
         </div>
       </div>
-
-      <button onclick="doAuth()" id="btnAuth" class="w-full bg-red-700 hover:bg-red-600 font-bold py-2 rounded transition">Войти</button>
-      
-      <p class="text-center mt-4 text-sm text-zinc-400 cursor-pointer hover:text-white transition" onclick="toggleAuth()" id="toggleAuthText">
-        Нет аккаунта? Зарегистрироваться
-      </p>
-      <p id="loginErr" class="text-red-400 text-sm mt-3 text-center"></p>
+      <div class="mt-4 space-y-3">
+        <button id="btnAuth" onclick="doAuth()" class="w-full bg-red-700 hover:bg-red-600 font-bold py-2 rounded text-sm transition">
+          Войти
+        </button>
+        <div class="text-center">
+          <button onclick="toggleAuth()" id="toggleAuthText" class="text-xs text-zinc-400 hover:text-zinc-200 underline">
+            Нет аккаунта? Зарегистрироваться
+          </button>
+        </div>
+        <div id="loginErr" class="text-red-400 text-xs"></div>
+      </div>
     </div>
 
-    <!-- КАБИНЕТ ПОЛЬЗОВАТЕЛЯ -->
     <div id="userBox" class="hidden space-y-6">
       <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div class="bg-zinc-900 p-4 rounded-xl border border-zinc-800">
@@ -67,136 +315,122 @@ CABINET_HTML = r"""<!doctype html>
         <div class="bg-zinc-900 p-4 rounded-xl border border-zinc-800">
           <div class="text-xs text-zinc-400">Лимит устройств</div>
           <div id="uDevices" class="text-xl font-bold mt-1">—</div>
-          <div class="text-xs text-zinc-400 mt-1">Аккаунт: <span id="uLogin"></span></div>
+          <div class="text-xs text-zinc-400 mt-1">Аккаунт: <span id="uLogin" class="text-zinc-200 font-semibold"></span></div>
         </div>
       </div>
 
-      <!-- СКАЧАТЬ КЛИЕНТ -->
       <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
-        <h3 class="font-bold text-lg mb-3">Скачать клиент</h3>
-        <div id="downloadLinks" class="flex flex-wrap gap-3 text-sm">
-          <!-- Ссылки рендерятся через JS -->
-        </div>
+        <h3 class="font-bold mb-3">Скачать клиент</h3>
+        <div id="downloadLinks" class="flex flex-wrap gap-3 text-sm"></div>
       </div>
 
-      <!-- ТАРИФЫ И ОПЛАТА PLATEGA -->
       <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
-        <h3 class="font-bold text-lg mb-3">Продление подписки (Platega: СБП / Карты / Крипта)</h3>
-        <div id="plansGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+        <h3 class="font-bold mb-3">Продление подписки (СБП / Карты / Крипта)</h3>
+        <div id="plansGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-4"></div>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <!-- СТАТИСТИКА ПО НОДАМ -->
         <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
-          <h3 class="font-bold text-lg mb-3">Статистика по серверам</h3>
+          <h3 class="font-bold mb-3">Статистика по серверам</h3>
           <div id="nodesList" class="space-y-2 text-sm"></div>
         </div>
-
-        <!-- ПРИВЯЗАННЫЕ УСТРОЙСТВА -->
         <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
-          <h3 class="font-bold text-lg mb-3">Активные устройства</h3>
+          <h3 class="font-bold mb-3">Активные устройства</h3>
           <div id="devicesList" class="space-y-2 text-sm"></div>
         </div>
       </div>
-    </div>
+      <div id="adminBox" class="hidden border-t-2 border-red-900/60 pt-6 space-y-6">
+        <h2 class="text-xl font-black text-red-500">Панель администратора</h2>
 
-    <!-- АДМИН-ПАНЕЛЬ -->
-    <div id="adminBox" class="hidden mt-8 bg-zinc-900 p-5 rounded-xl border border-red-900/50 space-y-6">
-      <h2 class="text-xl font-bold text-red-500">Панель администратора</h2>
-
-      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
-        <!-- ДОБАВИТЬ НОДУ -->
-        <div class="bg-zinc-950 p-4 rounded-lg border border-zinc-800 space-y-2 text-sm">
-          <h3 class="font-bold text-base mb-2">1. Добавить 3x-ui ноду</h3>
-          <input id="nName" placeholder="Имя (DE-Frankfurt)" class="w-full p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
-          <input id="nUrl" placeholder="URL (https://ip:port)" class="w-full p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
-          <input id="nToken" placeholder="API Token 3x-ui" class="w-full p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
-          <div class="flex gap-2">
-            <input id="nInb" type="number" placeholder="Inbound ID" class="w-1/2 p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
-            <input id="nPort" type="number" value="443" placeholder="Port" class="w-1/2 p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="bg-zinc-900 p-4 rounded-xl border border-zinc-800 space-y-2">
+            <h3 class="font-bold text-sm">1. Добавить 3x-ui ноду</h3>
+            <input id="nName" placeholder="Название (например, FI-1)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+            <input id="nUrl" placeholder="URL панели (https://ip:2053/path)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+            <input id="nToken" placeholder="Логин:Пароль или Bearer токен 3x-ui" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+            <div class="grid grid-cols-3 gap-2">
+              <input id="nInb" type="number" placeholder="Inbound ID" class="bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+              <input id="nDom" placeholder="Домен / IP" class="bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+              <input id="nPort" type="number" value="443" placeholder="Порт" class="bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+            </div>
+            <label class="flex items-center gap-2 text-xs text-zinc-400">
+              <input id="nTls" type="checkbox" checked /> Проверять TLS сертификат панели
+            </label>
+            <button onclick="addNode()" class="w-full bg-red-700 hover:bg-red-600 py-1.5 rounded text-xs font-bold transition">Добавить ноду</button>
           </div>
-          <input id="nDom" placeholder="Public Domain (vpn.site.ru)" class="w-full p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
-          <label class="flex items-center gap-2 text-xs text-zinc-400 py-1">
-            <input id="nTls" type="checkbox" checked class="accent-red-600" /> Проверять TLS сертификат панели
-          </label>
-          <button onclick="addNode()" class="w-full bg-red-700 hover:bg-red-600 py-2 rounded font-bold transition">Добавить ноду</button>
-        </div>
 
-        <!-- ДОБАВИТЬ ТАРИФ -->
-        <div class="bg-zinc-950 p-4 rounded-lg border border-zinc-800 space-y-2 text-sm flex flex-col">
-          <h3 class="font-bold text-base mb-2">2. Создать тариф Platega</h3>
-          <input id="pTitle" placeholder="Название (1 Месяц)" class="w-full p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
-          <div class="flex gap-2">
-            <input id="pDays" type="number" value="30" placeholder="Дней" class="w-1/2 p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
-            <input id="pGb" type="number" value="0" placeholder="ГБ (0=∞)" class="w-1/2 p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
+          <div class="bg-zinc-900 p-4 rounded-xl border border-zinc-800 space-y-2">
+            <h3 class="font-bold text-sm">2. Создать тариф</h3>
+            <input id="pTitle" placeholder="Название (30 дней / 100 ГБ)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+            <div class="grid grid-cols-3 gap-2">
+              <input id="pDays" type="number" value="30" placeholder="Дней" class="bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+              <input id="pGb" type="number" value="100" placeholder="ГБ (0=∞)" class="bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+              <input id="pPrice" type="number" value="199" placeholder="Цена ₽" class="bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+            </div>
+            <button onclick="addPlan()" class="w-full bg-red-700 hover:bg-red-600 py-1.5 rounded text-xs font-bold transition">Создать тариф</button>
+            <div id="adminPlans" class="pt-2 space-y-1 text-xs"></div>
           </div>
-          <input id="pPrice" type="number" placeholder="Цена в рублях (299)" class="w-full p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
-          <button onclick="addPlan()" class="w-full bg-red-700 hover:bg-red-600 py-2 rounded font-bold transition mt-auto">Создать тариф</button>
-          <div id="adminPlans" class="pt-2 space-y-1 text-xs text-zinc-400"></div>
-        </div>
 
-        <!-- СОЗДАТЬ ПОЛЬЗОВАТЕЛЯ -->
-        <div class="bg-zinc-950 p-4 rounded-lg border border-zinc-800 space-y-2 text-sm">
-          <h3 class="font-bold text-base mb-2">3. Создать пользователя</h3>
-          <input id="cuLogin" placeholder="Логин" class="w-full p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
-          <input id="cuPass" placeholder="Пароль (мин. 8 симв.)" class="w-full p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
-          <div class="flex gap-2">
-            <input id="cuDays" type="number" value="30" placeholder="Дней" class="w-1/2 p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
-            <input id="cuGb" type="number" value="0" placeholder="ГБ (0=∞)" class="w-1/2 p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
+          <div class="bg-zinc-900 p-4 rounded-xl border border-zinc-800 space-y-2">
+            <h3 class="font-bold text-sm">3. Создать пользователя</h3>
+            <input id="cuLogin" placeholder="Логин" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+            <input id="cuPass" placeholder="Пароль" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="cuDays" type="number" value="30" placeholder="Дней" class="bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+              <input id="cuGb" type="number" value="100" placeholder="ГБ (0=∞)" class="bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+            </div>
+            <input id="cuNodes" placeholder="ID нод через запятую (пусто = все)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+            <button onclick="addUser()" class="w-full bg-red-700 hover:bg-red-600 py-1.5 rounded text-xs font-bold transition">Создать и Sync</button>
           </div>
-          <input id="cuNodes" placeholder="ID нод (пусто = все)" class="w-full p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
-          <button onclick="addUser()" class="w-full bg-red-700 hover:bg-red-600 py-2 rounded font-bold transition">Создать и Sync</button>
-        </div>
 
-        <!-- НАСТРОЙКИ ССЫЛОК -->
-        <div class="bg-zinc-950 p-4 rounded-lg border border-zinc-800 space-y-2 text-sm">
-          <h3 class="font-bold text-base mb-2">4. Ссылки на клиенты</h3>
-          <input id="sWin" placeholder="Windows URL" class="w-full p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
-          <input id="sAndroid" placeholder="Android URL" class="w-full p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
-          <input id="sLinux" placeholder="Linux URL" class="w-full p-2 bg-zinc-900 border border-zinc-700 rounded focus:border-red-500" />
-          <button onclick="saveSettings()" class="w-full bg-red-700 hover:bg-red-600 py-2 rounded font-bold transition">Сохранить ссылки</button>
-        </div>
-      </div>
-
-      <!-- СПИСКИ -->
-      <div>
-        <h3 class="font-bold mb-2">Подключённые серверы (3x-ui)</h3>
-        <div id="adminNodes" class="text-xs space-y-2 mb-4"></div>
-      </div>
-
-      <div>
-        <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-2 mt-6 gap-2">
-          <h3 class="font-bold text-lg">Пользователи и синхронизация</h3>
-          <div class="flex gap-2">
-            <input id="adminSearchInput" type="text" placeholder="Поиск по логину..." class="bg-zinc-950 border border-zinc-700 text-sm px-3 py-1.5 rounded focus:border-red-500" onkeydown="if(event.key==='Enter') searchAdminUsers()">
-            <button onclick="searchAdminUsers()" class="bg-zinc-800 hover:bg-zinc-700 text-sm px-4 py-1.5 rounded transition">Найти</button>
+          <div class="bg-zinc-900 p-4 rounded-xl border border-zinc-800 space-y-2">
+            <h3 class="font-bold text-sm">4. Ссылки на клиенты</h3>
+            <input id="sWin" placeholder="Ссылка Windows (.exe / .zip)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+            <input id="sAndroid" placeholder="Ссылка Android (.apk)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+            <input id="sLinux" placeholder="Ссылка Linux (.AppImage / .deb)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+            <button onclick="saveSettings()" class="w-full bg-red-700 hover:bg-red-600 py-1.5 rounded text-xs font-bold transition">Сохранить ссылки</button>
           </div>
         </div>
-        
-        <div id="adminUsersPageInfo" class="text-xs text-zinc-400 mb-2"></div>
-        <div id="adminUsers" class="text-xs space-y-2"></div>
-        
-        <div class="flex gap-2 mt-3">
-          <button onclick="changeAdminUsersPage(-1)" class="bg-zinc-800 hover:bg-zinc-700 text-xs px-4 py-1.5 rounded transition">← Назад</button>
-          <button onclick="changeAdminUsersPage(1)" class="bg-zinc-800 hover:bg-zinc-700 text-xs px-4 py-1.5 rounded transition">Вперед →</button>
+
+        <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
+          <h3 class="font-bold mb-3">Подключённые серверы (3x-ui)</h3>
+          <div id="adminNodes" class="space-y-2 text-xs"></div>
+        </div>
+
+        <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
+          <div class="flex flex-col sm:flex-row justify-between sm:items-center gap-3 mb-3">
+            <h3 class="font-bold">Пользователи и синхронизация</h3>
+            <div class="flex gap-2">
+              <input id="adminSearchInput" type="text" placeholder="Поиск по логину..." onkeyup="if(event.key==='Enter') searchAdminUsers()" class="bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1 text-xs focus:outline-none focus:border-red-600" />
+              <button onclick="searchAdminUsers()" class="bg-zinc-800 hover:bg-zinc-700 px-3 py-1 rounded text-xs transition">Найти</button>
+            </div>
+          </div>
+          <div id="adminUsers" class="space-y-2 text-xs"></div>
+          <div class="flex justify-between items-center mt-4 pt-3 border-t border-zinc-800 text-xs text-zinc-400">
+            <span id="adminUsersPageInfo">Стр. 1</span>
+            <div class="flex gap-2">
+              <button onclick="changeAdminUsersPage(-1)" class="bg-zinc-800 hover:bg-zinc-700 px-3 py-1 rounded transition">← Назад</button>
+              <button onclick="changeAdminUsersPage(1)" class="bg-zinc-800 hover:bg-zinc-700 px-3 py-1 rounded transition">Вперед →</button>
+            </div>
+          </div>
         </div>
       </div>
     </div>
   </div>
-
+  __FOOTER__
 <script>
 let token = localStorage.getItem('omc_token') || '';
 let isRegisterMode = false;
 const fmtBytes = b => b === 0 ? '0 Б' : (b / (1024 ** 3)).toFixed(2) + ' ГБ';
 
-// Переменные для пагинации пользователей
 let adminUsersPage = 0;
 const adminUsersLimit = 20;
 let adminUsersSearch = "";
 let adminUsersTotal = 0;
 
 function checkPayBanner() {
-  const p = new URLSearchParams(location.search).get('pay');
+  const params = new URLSearchParams(location.search);
+  const p = params.get('pay');
   const el = document.getElementById('payBanner');
   if (p === 'success') {
     el.className = 'mb-4 p-3 rounded-lg border border-green-700 bg-green-950/60 text-green-300 text-sm';
@@ -205,14 +439,15 @@ function checkPayBanner() {
     el.className = 'mb-4 p-3 rounded-lg border border-red-700 bg-red-950/60 text-red-300 text-sm';
     el.innerText = 'Оплата не завершена или отменена.';
   }
+  if (!token && (params.get('mode') === 'register' || params.get('plan')) && !isRegisterMode) {
+    toggleAuth();
+  }
 }
 
 async function api(path, opts = {}, retry = true) {
   opts.headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
   if (token) opts.headers['Authorization'] = 'Bearer ' + token;
-  
   const r = await fetch('/api/v1' + path, opts);
-  
   if (r.status === 401 && retry) {
     const rt = localStorage.getItem('omc_refresh');
     const devId = localStorage.getItem('omc_dev');
@@ -238,7 +473,6 @@ async function api(path, opts = {}, retry = true) {
     location.reload();
     throw new Error('Сессия истекла');
   }
-  
   const data = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(data.detail || 'Ошибка ' + r.status);
   return data;
@@ -263,7 +497,6 @@ async function loadCaptcha() {
     document.getElementById('captchaImage').src = URL.createObjectURL(blob);
     window.currentCaptchaId = res.headers.get('X-Captcha-Id');
   } catch (e) {
-    console.error(e);
     document.getElementById('loginErr').innerText = 'Не удалось загрузить капчу. Обновите страницу.';
   }
 }
@@ -276,18 +509,22 @@ async function doAuth() {
       if (!window.currentCaptchaId) throw new Error('Обновите капчу');
       const captchaAnswer = document.getElementById('regCaptcha').value.trim();
       if (!captchaAnswer) throw new Error('Введите код с картинки');
+      const regLogin = document.getElementById('regLogin').value.trim();
+      const regPass = document.getElementById('regPass').value;
 
       await api('/auth/register', {
         method: 'POST',
         body: JSON.stringify({
-          login: document.getElementById('regLogin').value.trim(),
-          password: document.getElementById('regPass').value,
+          login: regLogin,
+          password: regPass,
           captcha_id: window.currentCaptchaId,
           captcha_answer: captchaAnswer
         })
       });
-      alert('Регистрация успешна! Теперь вы можете войти.');
-      toggleAuth(); 
+      document.getElementById('inpLogin').value = regLogin;
+      document.getElementById('inpPass').value = regPass;
+      toggleAuth();
+      await doAuth();
     } else {
       let devId = localStorage.getItem('omc_dev');
       if (!devId) {
@@ -363,7 +600,6 @@ async function loadCabinet() {
     document.getElementById('uLimit').innerText = me.traffic_limit ? 'Лимит: ' + fmtBytes(me.traffic_limit) : 'Безлимит';
     document.getElementById('uDevices').innerText = me.devices.length + ' / ' + me.max_devices;
 
-    // Загрузка ссылок на клиенты
     const linksData = await api('/settings');
     document.getElementById('downloadLinks').innerHTML = `
       <a href="${linksData.download_win || '#'}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2 rounded border border-zinc-700 flex items-center gap-2 transition cursor-pointer">🪟 Windows</a>
@@ -376,7 +612,7 @@ async function loadCabinet() {
         <span class="font-semibold">${n.name} <span class="text-xs text-zinc-500 uppercase">(${n.protocol})</span></span>
         <span class="text-zinc-400">↑ ${fmtBytes(n.up)} / ↓ ${fmtBytes(n.down)}</span>
       </div>`
-    ).join('') || '<div class="text-zinc-500">Нет привязанных серверов</div>';
+    ).join('') || 'Нет привязанных серверов';
 
     document.getElementById('devicesList').innerHTML = me.devices.map(d =>
       `<div class="flex justify-between items-center bg-zinc-950 p-3 rounded border border-zinc-800">
@@ -386,11 +622,14 @@ async function loadCabinet() {
         </div>
         <button onclick="removeDevice(${d.id})" class="text-xs bg-zinc-800 hover:bg-red-800 px-2.5 py-1 rounded transition">Удалить</button>
       </div>`
-    ).join('') || '<div class="text-zinc-500">Нет устройств</div>';
+    ).join('') || 'Нет устройств';
 
+    const selectedPlanId = new URLSearchParams(location.search).get('plan');
     const plans = await api('/plans');
-    document.getElementById('plansGrid').innerHTML = plans.map(p =>
-      `<div class="bg-zinc-950 p-4 rounded-lg border border-zinc-800 flex flex-col justify-between">
+    document.getElementById('plansGrid').innerHTML = plans.map(p => {
+      const isSelected = String(p.id) === selectedPlanId;
+      return `
+      <div class="bg-zinc-950 p-4 rounded-lg border ${isSelected ? 'border-red-500 ring-1 ring-red-500' : 'border-zinc-800'} flex flex-col justify-between">
         <div>
           <div class="font-bold text-base text-white">${p.title}</div>
           <div class="text-xs text-zinc-400 mt-1">${p.days} дн. · ${p.traffic_gb ? p.traffic_gb + ' ГБ' : 'Безлимит'}</div>
@@ -398,19 +637,14 @@ async function loadCabinet() {
         <button onclick="buyPlan(${p.id})" class="mt-4 w-full bg-red-700 hover:bg-red-600 py-1.5 rounded font-bold text-sm transition">
           Оплатить ${p.price} ₽
         </button>
-      </div>`
-    ).join('') || '<div class="text-zinc-500 text-sm">Тарифы пока не добавлены администратором</div>';
+      </div>`;
+    }).join('') || 'Тарифы пока не добавлены администратором';
 
-    if (me.is_admin) {
-      await loadAdmin();
-    }
+    if (me.is_admin) await loadAdmin();
   } catch (e) {
-    if(e.message !== 'Сессия истекла') {
-      console.error(e);
-    }
+    if (e.message !== 'Сессия истекла') console.error(e);
   }
 }
-
 async function loadAdmin() {
   document.getElementById('adminBox').classList.remove('hidden');
   const [nodes, plans, adminSettings] = await Promise.all([
@@ -441,7 +675,7 @@ async function loadAdmin() {
         <button onclick="delNode(${n.id})" class="bg-red-900/60 hover:bg-red-800 px-2.5 py-1 rounded transition">Удалить</button>
       </div>
     </div>`
-  ).join('') || '<div class="text-zinc-500">Ноды не добавлены</div>';
+  ).join('') || 'Ноды не добавлены';
 
   await loadAdminUsers();
 }
@@ -449,7 +683,6 @@ async function loadAdmin() {
 async function loadAdminUsers() {
   const res = await api(`/admin/users?search=${encodeURIComponent(adminUsersSearch)}&skip=${adminUsersPage * adminUsersLimit}&limit=${adminUsersLimit}`);
   adminUsersTotal = res.total;
-  
   document.getElementById('adminUsers').innerHTML = res.items.map(u =>
     `<div class="bg-zinc-950 p-3 rounded border border-zinc-800 flex flex-col lg:flex-row flex-wrap justify-between lg:items-center gap-3">
       <div>
@@ -463,8 +696,8 @@ async function loadAdminUsers() {
         <button onclick="delUser(${u.id})" class="bg-red-900/60 hover:bg-red-800 px-2 py-1 rounded transition">Удалить</button>
       </div>
     </div>`
-  ).join('') || '<div class="text-zinc-500">Пользователи не найдены</div>';
-  
+  ).join('') || 'Пользователи не найдены';
+
   const maxPage = Math.max(0, Math.ceil(adminUsersTotal / adminUsersLimit) - 1);
   document.getElementById('adminUsersPageInfo').innerText = `Стр. ${adminUsersPage + 1} из ${maxPage + 1} (Всего: ${adminUsersTotal})`;
 }
@@ -561,9 +794,9 @@ async function editTraffic(id, currentGb) {
   const val = prompt('Введите новый лимит трафика в ГБ (0 = безлимит):', currentGb);
   if (val !== null) {
     try {
-      await api(`/admin/users/${id}`, { 
-        method: 'PATCH', 
-        body: JSON.stringify({ traffic_gb: parseInt(val) }) 
+      await api(`/admin/users/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ traffic_gb: parseInt(val) })
       });
       await loadAdminUsers();
     } catch (e) { alert(e.message); }
@@ -595,8 +828,24 @@ loadCabinet();
 </script>
 </body>
 </html>
-"""
+""".replace("__FOOTER__", FOOTER_HTML)
+
+
+@router.get("/", response_class=HTMLResponse)
+async def landing_page():
+    return LANDING_HTML
+
 
 @router.get("/cabinet", response_class=HTMLResponse)
 async def cabinet_page():
     return CABINET_HTML
+
+
+@router.get("/offer", response_class=HTMLResponse)
+async def offer_page():
+    return OFFER_HTML
+
+
+@router.get("/privacy", response_class=HTMLResponse)
+async def privacy_page():
+    return PRIVACY_HTML
