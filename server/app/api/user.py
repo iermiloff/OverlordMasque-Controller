@@ -1,9 +1,11 @@
 from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
+from fastapi.responses import JSONResponse
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from ..crypto import decrypt
 from ..db import get_session
 from ..deps import current_user, rate_limit
 from ..models import Device, Plan, RefreshToken, User
@@ -13,6 +15,71 @@ from ..models import Setting, User
 from ..config import settings as env_settings
 
 router = APIRouter(prefix="/api/v1", tags=["user"])
+
+@router.get("/sub/{sub_token}")
+async def public_json_subscription(
+    sub_token: str,
+    session: AsyncSession = Depends(get_session),
+):
+    user = await session.scalar(select(User).where(User.sub_token == sub_token))
+    if not user:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Подписка не найдена")
+
+    links = await load_links(session, user.id)
+    up_total = sum(l.up for l in links)
+    down_total = sum(l.down for l in links)
+    used_total = up_total + down_total
+    active = is_entitled(user, used_total)
+
+    expire_ts = int(user.expires_at.timestamp()) if user.expires_at else 0
+    headers = {
+        "Subscription-Userinfo": (
+            f"upload={up_total}; download={down_total}; "
+            f"total={user.traffic_limit_bytes}; expire={expire_ts}"
+        ),
+        "Profile-Title": "OverlordMasque Online",
+        "Profile-Update-Interval": "6",
+        "Cache-Control": "no-store",
+    }
+
+    active_links = [l for l in links if active and l.node.enabled and l.synced]
+
+    payload = {
+        "provider": "OverlordMasque Online",
+        "protocol": "masque",
+        "active": active,
+        "expires_at": user.expires_at.isoformat() if user.expires_at else None,
+        "traffic": {
+            "up": up_total,
+            "down": down_total,
+            "used": used_total,
+            "limit": user.traffic_limit_bytes,
+        },
+        "servers": [
+            {
+                "name": l.node.name,
+                "protocol": "masque",
+                "host": l.node.public_domain,
+                "port": l.node.public_port,
+                "login": l.xui_email,
+                "password": decrypt(l.node_password_enc),
+                "is_backup": l.node.is_backup,
+                "priority": l.node.priority,
+            }
+            for l in active_links
+        ],
+    }
+    return JSONResponse(content=payload, headers=headers)
+
+
+@router.post("/me/sub-token/rotate")
+async def rotate_sub_token(
+    user: User = Depends(current_user),
+    session: AsyncSession = Depends(get_session),
+):
+    user.sub_token = secrets.token_urlsafe(24)
+    await session.commit()
+    return {"sub_token": user.sub_token}
 
 
 @router.get("/me", dependencies=[rate_limit("me", 30, 60)])
