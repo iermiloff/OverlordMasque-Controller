@@ -414,19 +414,23 @@ CABINET_HTML = r"""<!doctype html>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800 space-y-3">
-          <div class="flex justify-between items-center">
+          <div class="flex justify-between items-start gap-2">
             <h3 class="font-bold">Статистика по серверам</h3>
-            <div class="flex items-center gap-3 text-xs">
-              <button onclick="copySubUrl()" class="bg-zinc-800 hover:bg-zinc-700 px-3 py-1 rounded border border-zinc-700 transition">
-                📋 Подписка (v2rayNG/Streisand)
-              </button>
-              <button onclick="rotateSubUrl()" class="text-zinc-400 hover:text-red-400 underline" title="Выпустить новую ссылку">
-                Сбросить
-              </button>
-            </div>
+            <button onclick="rotateSubUrl()" class="text-xs text-zinc-400 hover:text-red-400 underline shrink-0" title="Выпустить новую ссылку">
+              Сбросить ссылку
+            </button>
+          </div>
+          <div class="flex flex-col gap-2 text-xs">
+            <button onclick="copySubUrl('android')" class="w-full text-left bg-zinc-800 hover:bg-zinc-700 px-3 py-2 rounded border border-zinc-700 transition">
+              📋 Подписка Android (v2rayNG)
+            </button>
+            <button onclick="copySubUrl('ios')" class="w-full text-left bg-zinc-800 hover:bg-zinc-700 px-3 py-2 rounded border border-zinc-700 transition">
+              🍎 Подписка iOS (Streisand / OneXray / v2RC)
+            </button>
           </div>
           <div id="nodesList" class="space-y-2 text-sm"></div>
         </div>
+
         <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
           <h3 class="font-bold mb-3">Активные устройства</h3>
           <div id="devicesList" class="space-y-2 text-sm"></div>
@@ -698,11 +702,13 @@ async function buyPlan(planId) {
   } catch (e) { alert(e.message); }
 }
 
-function copySubUrl() {
+function copySubUrl(platform) {
   if (!window.currentSubToken) return alert('Токен подписки не загружен');
-  const url = `${location.origin}/api/v1/sub/${window.currentSubToken}`;
+  const base = `${location.origin}/api/v1/sub/${window.currentSubToken}`;
+  const url = platform === 'ios' ? `${base}?format=json` : base;
+  const label = platform === 'ios' ? 'iOS (Streisand / OneXray / v2RC)' : 'Android (v2rayNG)';
   navigator.clipboard.writeText(url)
-    .then(() => alert('Ссылка подписки для v2rayNG скопирована!'))
+    .then(() => alert(`Ссылка подписки для ${label} скопирована!`))
     .catch(() => prompt('Скопируйте ссылку вручную:', url));
 }
 
