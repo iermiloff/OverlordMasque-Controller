@@ -701,11 +701,13 @@ async function buyPlan(planId) {
   } catch (e) { alert(e.message); }
 }
 
-function copySubUrl() {
+function copySubUrl(type) {
   if (!window.currentSubToken) return alert('Токен подписки не загружен');
-  const url = `${location.origin}/api/v1/sub/${window.currentSubToken}`;
+  const base = `${location.origin}/api/v1/sub/${window.currentSubToken}`;
+  const url = type === 'hiddify' ? `${base}?format=hiddify` : base;
+  const label = type === 'hiddify' ? 'Hiddify' : 'v2rayNG';
   navigator.clipboard.writeText(url)
-    .then(() => alert('Ссылка на JSON-подписку скопирована!'))
+    .then(() => alert(`Ссылка подписки для ${label} скопирована!`))
     .catch(() => prompt('Скопируйте ссылку вручную:', url));
 }
 
