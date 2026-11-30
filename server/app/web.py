@@ -794,9 +794,6 @@ async function toggleChatBan(userId, ban) {
 
 async function loadAdmin() {
   document.getElementById('adminBox').classList.remove('hidden');
-  document.getElementById('sChatDays').value = adminSettings.chat_retention_days || '30';
-  document.getElementById('sChatMax').value = adminSettings.chat_max_messages || '500';
-
   const [nodes, plans, adminSettings] = await Promise.all([
     api('/admin/nodes'),
     api('/admin/plans'),
@@ -806,6 +803,8 @@ async function loadAdmin() {
   document.getElementById('sWin').value = adminSettings.download_win || '';
   document.getElementById('sAndroid').value = adminSettings.download_android || '';
   document.getElementById('sLinux').value = adminSettings.download_linux || '';
+  document.getElementById('sChatDays').value = adminSettings.chat_retention_days || '30';
+  document.getElementById('sChatMax').value = adminSettings.chat_max_messages || '500';
 
   document.getElementById('adminPlans').innerHTML = plans.map(p =>
     `<div class="flex justify-between items-center bg-zinc-900 px-2 py-1 rounded">
