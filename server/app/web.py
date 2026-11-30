@@ -330,8 +330,18 @@ CABINET_HTML = r"""<!doctype html>
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
-          <h3 class="font-bold mb-3">Статистика по серверам</h3>
+        <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800 space-y-3">
+          <div class="flex justify-between items-center">
+            <h3 class="font-bold">Статистика по серверам</h3>
+            <div class="flex items-center gap-3 text-xs">
+              <button onclick="copySubUrl()" class="bg-zinc-800 hover:bg-zinc-700 px-3 py-1 rounded border border-zinc-700 transition">
+                {} JSON-подписка
+              </button>
+              <button onclick="rotateSubUrl()" class="text-zinc-400 hover:text-red-400 underline" title="Выпустить новую ссылку">
+                Сбросить
+              </button>
+            </div>
+          </div>
           <div id="nodesList" class="space-y-2 text-sm"></div>
         </div>
         <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
@@ -605,6 +615,23 @@ async function buyPlan(planId) {
   } catch (e) { alert(e.message); }
 }
 
+function copySubUrl() {
+  if (!window.currentSubToken) return alert('Токен подписки не загружен');
+  const url = `${location.origin}/api/v1/sub/${window.currentSubToken}`;
+  navigator.clipboard.writeText(url)
+    .then(() => alert('Ссылка на JSON-подписку скопирована!'))
+    .catch(() => prompt('Скопируйте ссылку вручную:', url));
+}
+
+async function rotateSubUrl() {
+  if (!confirm('Старая ссылка JSON-подписки перестанет работать. Выпустить новую?')) return;
+  try {
+    const res = await api('/me/sub-token/rotate', { method: 'POST' });
+    window.currentSubToken = res.sub_token;
+    alert('Новая ссылка JSON-подписки выпущена!');
+  } catch (e) { alert(e.message); }
+}
+
 async function removeDevice(id) {
   if (!confirm('Отвязать это устройство?')) return;
   try {
@@ -623,6 +650,7 @@ async function loadCabinet() {
     document.getElementById('btnLogout').classList.remove('hidden');
 
     document.getElementById('uLogin').innerText = me.login;
+    window.currentSubToken = me.sub_token || '';
     document.getElementById('uStatus').innerText = me.active ? 'АКТИВНА' : 'НЕ АКТИВНА';
     document.getElementById('uStatus').className = 'text-xl font-bold mt-1 ' + (me.active ? 'text-green-500' : 'text-red-500');
     document.getElementById('uExpires').innerText = me.expires_at ? 'До: ' + new Date(me.expires_at).toLocaleString() : 'Бессрочно';
