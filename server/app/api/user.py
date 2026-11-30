@@ -29,7 +29,6 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-
 @router.get("/sub/{sub_token}")
 async def public_json_subscription(
     sub_token: str,
@@ -63,9 +62,8 @@ async def public_json_subscription(
     def clean_host(raw: str) -> str:
         return raw.replace("https://", "").replace("http://", "").strip("/")
 
-    # Формат Xray JSON (?format=json) для iOS (Streisand / OneXray / v2RC)
     if fmt == "json":
-        xray_profiles =
+        xray_profiles = list()
         for l in active_links:
             host = clean_host(l.node.public_domain)
             secret = decrypt(l.node_password_enc)
@@ -111,12 +109,11 @@ async def public_json_subscription(
                     {"tag": "direct", "protocol": "freedom"},
                     {"tag": "block", "protocol": "blackhole"},
                 ],
-                "routing": {"domainStrategy": "AsIs", "rules":},
+                "routing": {"domainStrategy": "AsIs", "rules": list()},
             })
         return JSONResponse(content=xray_profiles, headers=headers)
 
-    # По умолчанию: нативный Base64 URI masque:// для Android (v2rayNG)
-    uris =
+    uris = list()
     for l in active_links:
         host = clean_host(l.node.public_domain)
         secret = decrypt(l.node_password_enc)
@@ -128,6 +125,7 @@ async def public_json_subscription(
 
     b64_body = base64.b64encode("\n".join(uris).encode("utf-8")).decode("ascii")
     return PlainTextResponse(content=b64_body, headers=headers)
+
 
 @router.post("/me/sub-token/rotate")
 async def rotate_sub_token(
