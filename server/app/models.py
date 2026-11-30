@@ -1,3 +1,4 @@
+import secrets
 import uuid
 from datetime import datetime, timezone
 from sqlalchemy import (
@@ -42,6 +43,13 @@ class User(Base):
     )
     devices: Mapped[list["Device"]] = relationship(
         back_populates="user", cascade="all, delete-orphan"
+    )
+    sub_token: Mapped[str] = mapped_column(
+    String(64),
+    unique=True,
+    index=True,
+    default=lambda: secrets.token_urlsafe(24),
+    nullable=False,
     )
 
 
