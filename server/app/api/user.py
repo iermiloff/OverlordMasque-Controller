@@ -33,6 +33,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 @router.get("/sub/{sub_token}")
 async def public_json_subscription(
     sub_token: str,
+    fmt: str = Query("uri", alias="format"),
     session: AsyncSession = Depends(get_session),
 ):
     user = await session.scalar(select(User).where(User.sub_token == sub_token))
@@ -62,7 +63,60 @@ async def public_json_subscription(
     def clean_host(raw: str) -> str:
         return raw.replace("https://", "").replace("http://", "").strip("/")
 
-    uris = []
+    # Формат Xray JSON (?format=json) для iOS (Streisand / OneXray / v2RC)
+    if fmt == "json":
+        xray_profiles =
+        for l in active_links:
+            host = clean_host(l.node.public_domain)
+            secret = decrypt(l.node_password_enc)
+            basic_token = base64.b64encode(f"{l.xui_email}:{secret}".encode("utf-8")).decode("ascii")
+            xray_profiles.append({
+                "remarks": l.node.name,
+                "log": {"loglevel": "warning"},
+                "inbounds": [
+                    {
+                        "tag": "socks",
+                        "port": 10808,
+                        "listen": "127.0.0.1",
+                        "protocol": "socks",
+                        "settings": {"auth": "noauth", "udp": True},
+                        "sniffing": {"enabled": True, "destOverride": ["http", "tls", "quic"]},
+                    }
+                ],
+                "outbounds": [
+                    {
+                        "tag": "proxy",
+                        "protocol": "masque",
+                        "settings": {
+                            "address": host,
+                            "port": l.node.public_port,
+                            "remoteDNS": ["1.1.1.1", "1.0.0.1"],
+                        },
+                        "streamSettings": {
+                            "network": "masque",
+                            "security": "tls",
+                            "tlsSettings": {
+                                "serverName": host,
+                                "alpn": ["h3"],
+                            },
+                            "masqueSettings": {
+                                "host": host,
+                                "path": "",
+                                "headers": {
+                                    "Authorization": f"Basic {basic_token}",
+                                },
+                            },
+                        },
+                    },
+                    {"tag": "direct", "protocol": "freedom"},
+                    {"tag": "block", "protocol": "blackhole"},
+                ],
+                "routing": {"domainStrategy": "AsIs", "rules":},
+            })
+        return JSONResponse(content=xray_profiles, headers=headers)
+
+    # По умолчанию: нативный Base64 URI masque:// для Android (v2rayNG)
+    uris =
     for l in active_links:
         host = clean_host(l.node.public_domain)
         secret = decrypt(l.node_password_enc)
@@ -74,7 +128,6 @@ async def public_json_subscription(
 
     b64_body = base64.b64encode("\n".join(uris).encode("utf-8")).decode("ascii")
     return PlainTextResponse(content=b64_body, headers=headers)
-
 
 @router.post("/me/sub-token/rotate")
 async def rotate_sub_token(
