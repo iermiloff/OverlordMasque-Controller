@@ -67,7 +67,7 @@ async def public_json_subscription(
     if fmt == "hiddify":
         server_outbounds = [
             {
-                "type": "masque-client",
+                "type": "masque",
                 "tag": l.node.name,
                 "server": clean_host(l.node.public_domain),
                 "server_port": l.node.public_port,
