@@ -52,7 +52,7 @@ async def public_json_subscription(
             f"upload={up_total}; download={down_total}; "
             f"total={user.traffic_limit_bytes}; expire={expire_ts}"
         ),
-        "Profile-Title": "OverlordMasque Online",
+        "Profile-Title": "base64:" + base64.b64encode("OverlordMasque Online".encode("utf-8")).decode("ascii"),
         "Profile-Update-Interval": "6",
         "Cache-Control": "no-store",
     }
@@ -63,62 +63,43 @@ async def public_json_subscription(
     def clean_host(raw: str) -> str:
         return raw.replace("https://", "").replace("http://", "").strip("/")
 
-    # Вариант 1: Полный Xray JSON-массив (?format=json) с правильным Basic Auth в masqueSettings.headers
-    if fmt == "json":
-        xray_profiles = []
-        for l in active_links:
-            host = clean_host(l.node.public_domain)
-            secret = decrypt(l.node_password_enc)
-            basic_token = base64.b64encode(f"{l.xui_email}:{secret}".encode("utf-8")).decode("ascii")
-            xray_profiles.append({
-                "remarks": l.node.name,
-                "log": {"loglevel": "warning"},
-                "inbounds": [
-                    {
-                        "tag": "socks",
-                        "port": 10808,
-                        "listen": "127.0.0.1",
-                        "protocol": "socks",
-                        "settings": {"auth": "noauth", "udp": True},
-                        "sniffing": {"enabled": True, "destOverride": ["http", "tls", "quic"]},
-                    }
-                ],
-                "outbounds": [
-                    {
-                        "tag": "proxy",
-                        "protocol": "masque",
-                        "settings": {
-                            "address": host,
-                            "port": l.node.public_port,
-                            "remoteDNS": ["1.1.1.1", "1.0.0.1"],
-                        },
-                        "streamSettings": {
-                            "network": "masque",
-                            "security": "tls",
-                            "tlsSettings": {
-                                "serverName": host,
-                                "alpn": ["h3"],
-                            },
-                            "masqueSettings": {
-                                "host": host,
-                                "path": "",
-                                "headers": {
-                                    "Authorization": f"Basic {basic_token}",
-                                },
-                            },
-                        },
-                    },
-                    {"tag": "direct", "protocol": "freedom"},
-                    {"tag": "block", "protocol": "blackhole"},
-                ],
-                "routing": {
-                    "domainStrategy": "AsIs",
-                    "rules": [],
+    # 1. Формат для Hiddify (?format=hiddify)
+    if fmt == "hiddify":
+        server_outbounds = [
+            {
+                "type": "http",
+                "tag": l.node.name,
+                "server": clean_host(l.node.public_domain),
+                "server_port": l.node.public_port,
+                "username": l.xui_email,
+                "password": decrypt(l.node_password_enc),
+                "tls": {
+                    "enabled": True,
+                    "server_name": clean_host(l.node.public_domain),
+                    "alpn": ["h3", "h2"],
                 },
-            })
-        return JSONResponse(content=xray_profiles, headers=headers)
+            }
+            for l in active_links
+        ]
+        tags = [s["tag"] for s in server_outbounds] or ["direct"]
+        singbox_config = {
+            "outbounds": [
+                {"type": "selector", "tag": "proxy", "outbounds": ["auto", *tags]},
+                {
+                    "type": "urltest",
+                    "tag": "auto",
+                    "outbounds": tags,
+                    "url": "https://gstatic.com",
+                    "interval": "3m",
+                },
+                *server_outbounds,
+                {"type": "direct", "tag": "direct"},
+            ],
+            "route": {"final": "proxy"},
+        }
+        return JSONResponse(content=singbox_config, headers=headers)
 
-    # Вариант 2 (по умолчанию): Base64-список нативных URI masque:// для v2rayNG
+    # 2. По умолчанию: нативный Base64 URI masque:// для v2rayNG
     uris = []
     for l in active_links:
         host = clean_host(l.node.public_domain)
@@ -126,8 +107,6 @@ async def public_json_subscription(
         remark = quote(l.node.name)
         basic_token = base64.b64encode(f"{l.xui_email}:{secret}".encode("utf-8")).decode("ascii")
         headers_json = quote(json.dumps({"Authorization": f"Basic {basic_token}"}, separators=(",", ":")))
-        # userInfo оставляем пустым (чтобы v2rayNG не включал режим Cloudflare WARP),
-        # а Basic-авторизацию передаём через query-параметр headers
         query = f"alpn=h3&sni={quote(host)}&host={quote(host)}&headers={headers_json}"
         uris.append(f"masque://@{host}:{l.node.public_port}?{query}#{remark}")
 
