@@ -49,19 +49,16 @@ class PlategaClient:
         order_id: str,
         user_id: int,
         user_login: str,
+        email: str,
         amount: float,
         description: str,
-        client_ip: str = "",
     ) -> tuple[str, str]:
-        """Создаёт платёж через /v2/transaction/process (выбор способа оплаты на форме Platega)."""
-        synthetic_email = user_login if "@" in user_login else f"omc{user_id}@mail.ru"
+        """Создаёт платёж через /v2/transaction/process (email передаётся транзитом, IP не собирается)."""
         meta = {
-            "user_email": synthetic_email,
+            "user_email": email.strip(),
             "userId": str(user_id),
             "userName": user_login,
         }
-        if client_ip:
-            meta["clientIp"] = client_ip
 
         body = {
             "paymentDetails": {
@@ -82,3 +79,4 @@ class PlategaClient:
         if not tx_id or not pay_url:
             raise PlategaError(502, {"code": "BAD_RESPONSE", "message": "Нет transactionId или url"})
         return str(tx_id), str(pay_url)
+
