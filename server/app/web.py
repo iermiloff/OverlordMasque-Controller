@@ -152,12 +152,12 @@ async function initLanding() {{
         `).join('');
       }}
     }}
-    if (settingsRes.ok) {
+    if (settingsRes.ok) {{
       const links = await settingsRes.json();
       document.getElementById('publicDownloadLinks').innerHTML = `
-        <a href="${links.download_win || '/cabinet'}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🪟 Windows</a>
-        <a href="${links.download_android || '/cabinet'}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🤖 Android</a>
-        <a href="${links.download_linux || '/cabinet'}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🍎 iOS</a>
+        <a href="${{links.download_win || '/cabinet'}}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🪟 Windows</a>
+        <a href="${{links.download_android || '/cabinet'}}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🤖 Android</a>
+        <a href="${{links.download_linux || '/cabinet'}}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🍎 iOS</a>
       `;
     }}
   }} catch (e) {{ console.error(e); }}
