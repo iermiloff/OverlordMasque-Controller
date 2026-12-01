@@ -1,35 +1,55 @@
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel
-from sqlalchemy import select
+from pydantic import BaseModel, field_validator
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..config import settings
 from ..db import get_session
-from ..deps import client_ip, current_user, rate_limit
+from ..deps import current_user, rate_limit
 from ..models import Node, Payment, Plan, User
 from ..provisioning import attach_user_to_node, load_links, sync_user
 
 log = logging.getLogger("payments")
 router = APIRouter(prefix="/api/v1/payments", tags=["payments"])
 
+EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
 
 class PaymentIn(BaseModel):
     plan_id: int
+    email: str
+
+    @field_validator("email")
+    @classmethod
+    def validate_email(cls, v: str) -> str:
+        val = v.strip().lower()
+        if len(val) > 120 or not EMAIL_RE.match(val):
+            raise ValueError("Укажите корректный email для получения чека об оплате")
+        return val
 
 
 async def _apply_paid_order(session: AsyncSession, payment: Payment) -> None:
-    if payment.status == "PAID":
+    now = datetime.now(timezone.utc)
+
+    # Атомарная смена статуса PENDING -> PAID защищает от двойного начисления при параллельных вебхуках
+    res = await session.execute(
+        update(Payment)
+        .where(Payment.id == payment.id, Payment.status == "PENDING")
+        .values(status="PAID", paid_at=now)
+    )
+    if res.rowcount == 0:
         return
 
     plan = await session.get(Plan, payment.plan_id)
     user = await session.get(User, payment.user_id)
     if plan is None or user is None:
+        await session.commit()
         return
 
-    now = datetime.now(timezone.utc)
     base = user.expires_at if user.expires_at and user.expires_at > now else now
     user.expires_at = base + timedelta(days=plan.days)
     user.is_active = True
@@ -47,8 +67,6 @@ async def _apply_paid_order(session: AsyncSession, payment: Payment) -> None:
             await attach_user_to_node(session, user, n)
 
     user.routes_revision += 1
-    payment.status = "PAID"
-    payment.paid_at = now
     await session.commit()
     await sync_user(session, user)
 
@@ -72,9 +90,9 @@ async def create_payment(
         order_id=payment.id,
         user_id=user.id,
         user_login=user.login,
+        email=body.email,
         amount=float(plan.price),
         description=f"Подписка OverlordMasque: {plan.title}",
-        client_ip=client_ip(request),
     )
     payment.provider_tx_id = tx_id
     await session.commit()
@@ -107,3 +125,4 @@ async def platega_webhook(request: Request, session: AsyncSession = Depends(get_
         await session.commit()
 
     return {"ok": True}
+
