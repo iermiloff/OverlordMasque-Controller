@@ -327,6 +327,7 @@ PRIVACY_HTML = f"""<!doctype html>
       <div>
         <h2 class="font-bold text-base text-white mb-1">3. Обработка платежей</h2>
         <p>3.1. Платёжные операции обрабатываются на стороне сертифицированных платёжных провайдеров. Исполнитель не получает и не хранит реквизиты банковских карт или электронных кошельков Пользователя, получая от шлюза только уникальный идентификатор транзакции и статус оплаты.</p>
+        <p class="mt-1">3.2. Адрес электронной почты, указываемый Пользователем перед оплатой исключительно для отправки электронного чека, передаётся напрямую платёжному оператору по защищённому каналу и не сохраняется в базах данных и журналах Исполнителя.</p>
       </div>
     </div>
   </div>
@@ -542,7 +543,35 @@ CABINET_HTML = r"""<!doctype html>
       </div>
     </div>
   </div>
+    <!-- МОДАЛЬНОЕ ОКНО ВВОДА EMAIL ПЕРЕД ОПЛАТОЙ -->
+    <div id="payModal" class="hidden fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+      <div class="bg-zinc-900 border border-zinc-800 rounded-xl max-w-md w-full p-6 space-y-4">
+        <div class="flex justify-between items-center">
+          <h3 class="text-lg font-bold text-white">Оформление оплаты</h3>
+          <button onclick="closePayModal()" class="text-zinc-400 hover:text-white text-xl leading-none">&times;</button>
+        </div>
+        <p class="text-xs text-zinc-300 leading-relaxed bg-zinc-950 p-3 rounded border border-zinc-800">
+          Укажите ваш <strong>email</strong> — он необходим для получения электронного чека об оплате.
+          В соответствии с <a href="/privacy" target="_blank" class="text-red-400 hover:underline">Политикой конфиденциальности</a>,
+          мы <strong>не сохраняем</strong> ваш email в базе данных сервиса и передаём его исключительно платёжному оператору во время оплаты.
+        </p>
+        <div>
+          <input id="payEmailInput" type="email" placeholder="name@example.ru" onkeydown="if(event.key==='Enter') confirmBuyPlan()" class="w-full bg-zinc-950 border border-zinc-700 rounded px-3 py-2 text-sm focus:outline-none focus:border-red-600" />
+          <div id="payEmailErr" class="text-red-400 text-xs mt-1.5"></div>
+        </div>
+        <div class="flex gap-2 pt-1">
+          <button onclick="closePayModal()" class="w-1/2 bg-zinc-800 hover:bg-zinc-700 py-2 rounded text-sm transition">
+            Отмена
+          </button>
+          <button id="btnConfirmPay" onclick="confirmBuyPlan()" class="w-1/2 bg-red-700 hover:bg-red-600 font-bold py-2 rounded text-sm transition">
+            Перейти к оплате
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
   __FOOTER__
+
 <script>
 let token = localStorage.getItem('omc_token') || '';
 let isRegisterMode = false;
@@ -695,11 +724,48 @@ async function logout() {
   location.reload();
 }
 
-async function buyPlan(planId) {
+let pendingPlanId = null;
+
+function buyPlan(planId) {
+  pendingPlanId = planId;
+  document.getElementById('payEmailErr').innerText = '';
+  document.getElementById('payModal').classList.remove('hidden');
+  setTimeout(() => document.getElementById('payEmailInput').focus(), 50);
+}
+
+function closePayModal() {
+  pendingPlanId = null;
+  document.getElementById('payModal').classList.add('hidden');
+}
+
+async function confirmBuyPlan() {
+  if (!pendingPlanId) return;
+  const email = document.getElementById('payEmailInput').value.trim();
+  const errEl = document.getElementById('payEmailErr');
+  errEl.innerText = '';
+
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    errEl.innerText = 'Введите корректный email для получения чека';
+    return;
+  }
+
+  const btn = document.getElementById('btnConfirmPay');
+  btn.disabled = true;
+  btn.innerText = 'Создание платежа...';
   try {
-    const res = await api('/payments', { method: 'POST', body: JSON.stringify({ plan_id: planId }) });
-    if (res.redirect_url) window.location.href = res.redirect_url;
-  } catch (e) { alert(e.message); }
+    const res = await api('/payments', {
+      method: 'POST',
+      body: JSON.stringify({ plan_id: pendingPlanId, email })
+    });
+    if (res.redirect_url) {
+      window.location.href = res.redirect_url;
+    }
+  } catch (e) {
+    errEl.innerText = e.message;
+  } finally {
+    btn.disabled = false;
+    btn.innerText = 'Перейти к оплате';
+  }
 }
 
 function copySubUrl(platform) {
