@@ -985,7 +985,7 @@ async function loadAdmin() {
 
   document.getElementById('sWin').value = adminSettings.download_win || '';
   document.getElementById('sAndroid').value = adminSettings.download_android || '';
-  document.getElementById('sLinux').value = adminSettings.download_linux || '';
+  document.getElementById('sIos').value = adminSettings.download_linux || '';
   document.getElementById('sChatDays').value = adminSettings.chat_retention_days || '30';
   document.getElementById('sChatMax').value = adminSettings.chat_max_messages || '500';
 
