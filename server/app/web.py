@@ -82,8 +82,8 @@ LANDING_HTML = f"""<!doctype html>
           </p>
         </div>
         <div class="bg-zinc-900 p-5 rounded-xl border border-zinc-800">
-          <div class="text-red-500 font-bold text-sm uppercase tracking-wider mb-1">Собственные приложения</div>
-          <h3 class="font-bold text-lg text-white">Windows, Android и Linux</h3>
+          <div class="text-red-500 font-bold text-sm uppercase tracking-wider mb-1">Совместимые приложения</div>
+          <h3 class="font-bold text-lg text-white">Windows, Android и iOS</h3>
           <p class="text-sm text-zinc-400 mt-2">
             Единая подписка работает на нескольких устройствах с автоматической синхронизацией маршрутов и резервными серверами.
           </p>
@@ -112,7 +112,7 @@ LANDING_HTML = f"""<!doctype html>
         <div id="publicDownloadLinks" class="flex flex-wrap gap-3 text-sm shrink-0">
           <a href="/cabinet" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🪟 Windows</a>
           <a href="/cabinet" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🤖 Android</a>
-          <a href="/cabinet" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🐧 Linux</a>
+          <a href="/cabinet" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🍎 iOS</a>
         </div>
       </div>
     </section>
@@ -152,12 +152,12 @@ async function initLanding() {{
         `).join('');
       }}
     }}
-    if (settingsRes.ok) {{
+    if (settingsRes.ok) {
       const links = await settingsRes.json();
       document.getElementById('publicDownloadLinks').innerHTML = `
-        <a href="${{links.download_win || '/cabinet'}}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🪟 Windows</a>
-        <a href="${{links.download_android || '/cabinet'}}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🤖 Android</a>
-        <a href="${{links.download_linux || '/cabinet'}}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🐧 Linux</a>
+        <a href="${links.download_win || '/cabinet'}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🪟 Windows</a>
+        <a href="${links.download_android || '/cabinet'}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🤖 Android</a>
+        <a href="${links.download_linux || '/cabinet'}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2.5 rounded border border-zinc-700 transition">🍎 iOS</a>
       `;
     }}
   }} catch (e) {{ console.error(e); }}
@@ -509,7 +509,7 @@ CABINET_HTML = r"""<!doctype html>
             <h3 class="font-bold text-sm">4. Настройки клиентов и чата</h3>
             <input id="sWin" placeholder="Ссылка Windows (.exe / .zip)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
             <input id="sAndroid" placeholder="Ссылка Android (.apk)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
-            <input id="sLinux" placeholder="Ссылка Linux (.AppImage / .deb)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
+            <input id="sIos" placeholder="Ссылка iOS (App Store / TestFlight)" class="w-full bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
             <div class="grid grid-cols-2 gap-2 pt-1">
               <input id="sChatDays" type="number" min="0" placeholder="Чат: дней (30)" title="Сколько дней хранить сообщения (0 = бессрочно)" class="bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
               <input id="sChatMax" type="number" min="0" placeholder="Чат: макс. сообщ. (500)" title="Максимум сообщений в истории (0 = без лимита)" class="bg-zinc-950 border border-zinc-800 rounded px-2.5 py-1.5 text-xs" />
@@ -817,7 +817,7 @@ async function loadCabinet() {
     document.getElementById('downloadLinks').innerHTML = `
       <a href="${linksData.download_win || '#'}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2 rounded border border-zinc-700 flex items-center gap-2 transition cursor-pointer">🪟 Windows</a>
       <a href="${linksData.download_android || '#'}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2 rounded border border-zinc-700 flex items-center gap-2 transition cursor-pointer">🤖 Android</a>
-      <a href="${linksData.download_linux || '#'}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2 rounded border border-zinc-700 flex items-center gap-2 transition cursor-pointer">🐧 Linux</a>
+      <a href="${linksData.download_linux || '#'}" target="_blank" class="bg-zinc-800 hover:bg-zinc-700 px-4 py-2 rounded border border-zinc-700 flex items-center gap-2 transition cursor-pointer">🍎 iOS</a>
     `;
 
     document.getElementById('nodesList').innerHTML = me.nodes.map(n =>
